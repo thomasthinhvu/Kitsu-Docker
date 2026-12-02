@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.02` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.03` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-02]
+  - **Version 1.03:** Smooth resize performance by caching `(cols, rows)` in `ResponsiveDeckGrid.relayout()`, auto-persist window position & size on move/resize, show instant hover tooltip with plugin name on `DeckButton`, auto-shrink button label/subtitle font size to fit narrow buttons without clipping, and escape `&` in page button labels (`DCC & MACROS`).
   - **Version 1.02:** Fix multi-monitor mixed-DPI & mixed-resolution UI distortion/unresponsiveness using native OS `startSystemMove`/`startSystemResize`, `PassThrough` High-DPI policy, `QPainter` alpha opacity (removing `WS_EX_LAYERED` conflict), `screenChanged`/`DevicePixelRatioChange` backing-store refresh & screen clamping, `Alt + Drag` anywhere, and progressive header collapse.
   - **Version 1.01:** Initial complete release of KITSU DOCKER with all 8 VIBE_CODE pipeline tools, 3-tier hyper-launch engine (`warm_worker.py`), responsive 8-direction resize HUD, 5 Sci-Fi themes, procedural `QPainterPath` vector icons, and all 5 Pro Enhancements (#1 Drag-and-Drop, #2 Global Hotkey `Ctrl+Alt+K`, #3 Multi-Page & Macros, #4 Live Telemetry HUD, #5 Companion HTTP API & HTML5 Web Deck).
 

@@ -74,6 +74,8 @@ class ResponsiveDeckGrid(QWidget):
         self.animation_style = "plasma_orbit"
         self.buttons: Dict[str, DeckButton] = {}
         self._ordered_ids: List[str] = []
+        self._current_grid_dims: Tuple[int, int] = (0, 0)
+        self._current_order: List[str] = []
 
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(6, 4, 6, 6)
@@ -96,6 +98,7 @@ class ResponsiveDeckGrid(QWidget):
             self.buttons[app.id] = btn
             self._ordered_ids.append(app.id)
 
+        self._current_grid_dims = (0, 0)
         self.relayout()
 
     def set_theme(self, theme: SciFiTheme) -> None:
@@ -106,7 +109,8 @@ class ResponsiveDeckGrid(QWidget):
     def set_layout_mode(self, mode: str) -> None:
         if self.layout_mode != mode:
             self.layout_mode = mode
-            self.relayout()
+            self._current_grid_dims = (0, 0)
+        self.relayout()
 
     def set_animation_style(self, style: str) -> None:
         self.animation_style = style
@@ -116,6 +120,7 @@ class ResponsiveDeckGrid(QWidget):
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
+        self._current_grid_dims = (0, 0)
         self.relayout()
 
     def relayout(self) -> None:
@@ -123,6 +128,12 @@ class ResponsiveDeckGrid(QWidget):
         if count == 0:
             return
         cols, _rows = compute_optimal_grid(count, self.width(), self.height(), self.layout_mode)
+        total_rows = math.ceil(count / cols)
+        if (cols, total_rows) == self._current_grid_dims and self._ordered_ids == self._current_order:
+            return
+
+        self._current_grid_dims = (cols, total_rows)
+        self._current_order = list(self._ordered_ids)
 
         while self._grid.count():
             self._grid.takeAt(0)
@@ -135,6 +146,5 @@ class ResponsiveDeckGrid(QWidget):
 
         for c in range(self._grid.columnCount()):
             self._grid.setColumnStretch(c, 1 if c < cols else 0)
-        total_rows = math.ceil(count / cols)
         for r in range(self._grid.rowCount()):
             self._grid.setRowStretch(r, 1 if r < total_rows else 0)

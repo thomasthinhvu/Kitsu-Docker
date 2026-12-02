@@ -25,7 +25,7 @@ for _p in (str(LIBS_ROOT / "PySide"), str(LIBS_ROOT)):
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QRect, QRectF, QUrl
-from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication
 
 from kitsu_docker.app_registry import get_builtin_apps, get_default_macro_apps
@@ -35,6 +35,7 @@ from kitsu_docker.icons import create_tray_icon, paint_app_icon
 from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.themes import THEMES
+from kitsu_docker.widgets.deck_button import DeckButton
 from kitsu_docker.widgets.docker_window import DockerWindow
 from kitsu_docker.widgets.responsive_grid import compute_optimal_grid
 from kitsu_docker.widgets.settings_dialog import SettingsDialog
@@ -278,6 +279,15 @@ class TestKitsuDocker(unittest.TestCase):
         win._refresh_after_screen_or_dpi_change()
         _APP.processEvents()
         self.assertEqual(len(win.grid.buttons), 8)
+
+        # Page button '&' escaping
+        self.assertEqual(win._page_buttons[1].text(), "DCC && MACROS")
+
+        # Auto-fit font shrinks pixelSize for narrow button widths
+        for label in ("JKRENDER+", "NUKE FARM", "DATA SYNC", "AUTOWRITE"):
+            wide_f = DeckButton._fit_font(label, 140.0, 9.5)
+            narrow_f = DeckButton._fit_font(label, 52.0, 9.5)
+            self.assertLess(narrow_f.pixelSize(), wide_f.pixelSize())
 
         win.close()
         _APP.processEvents()

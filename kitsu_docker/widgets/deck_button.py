@@ -13,12 +13,13 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDropEvent,
     QFont,
+    QFontMetricsF,
     QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
 )
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolTip, QWidget
 
 from kitsu_docker.app_registry import AppEntry
 from kitsu_docker.icons import paint_app_icon
@@ -95,10 +96,17 @@ class DeckButton(QWidget):
     def enterEvent(self, event) -> None:  # type: ignore[override]
         self.hovered = True
         self.update()
+        tip = f"{self.app.label} — {self.app.subtitle}" if self.app.subtitle else self.app.label
+        QToolTip.showText(
+            self.mapToGlobal(QPoint(self.width() // 2, self.height() + 4)),
+            tip,
+            self,
+        )
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:  # type: ignore[override]
         self.hovered = False
+        QToolTip.hideText()
         self.update()
         super().leaveEvent(event)
 
@@ -284,11 +292,12 @@ class DeckButton(QWidget):
             self._draw_label(p, QRectF(rect.left() + 6, lbl_y, rect.width() - 12, 20), 10.5)
             # Subtitle
             p.setPen(QColor(self.theme.text_secondary))
-            p.setFont(QFont("Segoe UI", 8))
+            sub_font = self._fit_font(self.app.subtitle, rect.width() - 12, 8.0, min_pt=5.5, bold=False)
+            p.setFont(sub_font)
             p.drawText(
                 QRectF(rect.left() + 6, lbl_y + 19, rect.width() - 12, 16),
                 Qt.AlignmentFlag.AlignCenter,
-                self.app.subtitle,
+                QFontMetricsF(sub_font).elidedText(self.app.subtitle, Qt.TextElideMode.ElideRight, rect.width() - 12),
             )
             # Live RAM & instance count
             if self.running:
@@ -321,9 +330,35 @@ class DeckButton(QWidget):
 
         p.end()
 
+    @staticmethod
+    def _fit_font(
+        text: str,
+        max_width: float,
+        start_pt: float,
+        min_pt: float = 4.5,
+        bold: bool = True,
+        letter_spacing: float = 0.6,
+    ) -> QFont:
+        """Shrink font pixel size (and letter spacing if tight) so text fits inside max_width without clipping."""
+        font = QFont("Segoe UI")
+        font.setWeight(QFont.Weight.Bold if bold else QFont.Weight.Normal)
+        start_px = max(8, int(round(start_pt * 1.33)))
+        min_px = max(7, int(round(min_pt * 1.33)))
+        target_w = max(8.0, max_width)
+        for px in range(start_px, min_px - 1, -1):
+            font.setPixelSize(px)
+            sp = letter_spacing if px >= 10 else max(0.0, letter_spacing * (px - min_px) / 4.0)
+            font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, sp)
+            if QFontMetricsF(font).horizontalAdvance(text) <= target_w:
+                return font
+        font.setPixelSize(min_px)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.0)
+        return font
+
     def _draw_label(self, p: QPainter, rect: QRectF, pt_size: float) -> None:
         p.setPen(QColor(self.theme.text_primary))
-        font = QFont("Segoe UI", int(round(pt_size)), QFont.Weight.Bold)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.7)
+        avail_w = max(8.0, rect.width() - 4.0)
+        font = self._fit_font(self.app.label, avail_w, pt_size, min_pt=5.2, bold=True, letter_spacing=0.6)
         p.setFont(font)
-        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.app.label)
+        text = QFontMetricsF(font).elidedText(self.app.label, Qt.TextElideMode.ElideRight, avail_w)
+        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)

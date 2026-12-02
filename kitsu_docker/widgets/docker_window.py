@@ -140,6 +140,11 @@ class DockerWindow(QWidget):
         self._snap_timer.setInterval(80)
         self._snap_timer.timeout.connect(self._snap_if_single_screen)
 
+        self._save_geom_timer = QTimer(self)
+        self._save_geom_timer.setSingleShot(True)
+        self._save_geom_timer.setInterval(400)
+        self._save_geom_timer.timeout.connect(self._persist_geometry_now)
+
         # Engine, Monitor, Hotkey, Companion API, Tray
         self.launcher = HyperLaunchEngine(self.config)
         self.monitor: Optional[DockMonitorThread] = None
@@ -234,7 +239,7 @@ class DockerWindow(QWidget):
                 item.widget().deleteLater()
         self._page_buttons: List[QPushButton] = []
         for idx, page in enumerate(self.config.pages):
-            btn = QPushButton(page.name, self.header_bar)
+            btn = QPushButton(page.name.replace("&", "&&"), self.header_bar)
             btn.setFixedHeight(20)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, i=idx: self.switch_page(i))
@@ -750,6 +755,8 @@ class DockerWindow(QWidget):
         super().moveEvent(event)
         if self.config.snap_to_edges and not self.config.lock_geometry and not self._is_snapping:
             self._snap_timer.start()
+        if self._persist_config and self.isVisible():
+            self._save_geom_timer.start()
 
     def _snap_if_single_screen(self) -> None:
         if not self.config.snap_to_edges or self.config.lock_geometry:
@@ -791,6 +798,20 @@ class DockerWindow(QWidget):
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
         self._update_header_visibility()
+        if self._persist_config and self.isVisible():
+            self._save_geom_timer.start()
+
+    def _persist_geometry_now(self) -> None:
+        if not self._persist_config:
+            return
+        self.config.window_x = self.x()
+        self.config.window_y = self.y()
+        self.config.window_width = self.width()
+        self.config.window_height = self.height()
+        try:
+            save_config(self.config)
+        except Exception:
+            pass
 
     def paintEvent(self, event) -> None:  # type: ignore[override]
         p = QPainter(self)
@@ -827,6 +848,7 @@ class DockerWindow(QWidget):
         self._anim_timer.stop()
         self._dpi_refresh_timer.stop()
         self._snap_timer.stop()
+        self._save_geom_timer.stop()
         if self.monitor:
             self.monitor.stop()
             self.monitor = None
