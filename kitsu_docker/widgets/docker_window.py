@@ -25,6 +25,7 @@ from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.platform_bridge import GlobalHotkeyListener, open_path_in_os
 from kitsu_docker.themes import THEMES, get_theme
+from kitsu_docker.widgets.info_dialog import InfoDialog
 from kitsu_docker.widgets.responsive_grid import ResponsiveDeckGrid
 from kitsu_docker.widgets.settings_dialog import SettingsDialog
 
@@ -98,6 +99,14 @@ class DockerWindow(QWidget):
         self.lbl_telemetry = QLabel("CPU --% • RAM --%", self.header_bar)
         self.lbl_telemetry.setFont(QFont("Consolas", 8))
         h_lay.addWidget(self.lbl_telemetry)
+
+        self.btn_info = QPushButton("i", self.header_bar)
+        self.btn_info.setFixedSize(22, 20)
+        self.btn_info.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+        self.btn_info.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_info.setToolTip("Info & Changelog")
+        self.btn_info.clicked.connect(self.open_info)
+        h_lay.addWidget(self.btn_info)
 
         self.btn_settings = QPushButton("⚙", self.header_bar)
         self.btn_settings.setFixedSize(22, 20)
@@ -182,6 +191,8 @@ class DockerWindow(QWidget):
         act_show.triggered.connect(self.summon_dock)
         act_fit = menu.addAction("Fit / Center on Current Screen")
         act_fit.triggered.connect(self.fit_to_current_screen)
+        act_info = menu.addAction("Info & Changelog...")
+        act_info.triggered.connect(self.open_info)
         act_settings = menu.addAction("Settings...")
         act_settings.triggered.connect(self.open_settings)
         menu.addSeparator()
@@ -228,6 +239,7 @@ class DockerWindow(QWidget):
             f"border: 1px solid {t.border_idle}; border-radius: 4px; }}"
             f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; }}"
         )
+        self.btn_info.setStyleSheet(btn_css)
         self.btn_settings.setStyleSheet(btn_css)
         self.btn_min.setStyleSheet(btn_css)
         self._style_page_buttons()
@@ -435,6 +447,8 @@ class DockerWindow(QWidget):
         menu.addSeparator()
         act_fit = menu.addAction("Fit / Center on Current Screen")
         act_fit.triggered.connect(self.fit_to_current_screen)
+        act_info = menu.addAction("Info & Changelog...")
+        act_info.triggered.connect(self.open_info)
         act_settings = menu.addAction("Settings...")
         act_settings.triggered.connect(self.open_settings)
         act_hide = menu.addAction("Minimize to Tray")
@@ -475,6 +489,10 @@ class DockerWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def open_info(self) -> None:
+        dlg = InfoDialog(self.config.theme, self)
+        dlg.exec()
 
     def open_settings(self) -> None:
         dlg = SettingsDialog(self.config, self)

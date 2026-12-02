@@ -37,6 +37,7 @@ from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.themes import THEMES
 from kitsu_docker.widgets.deck_button import DeckButton
 from kitsu_docker.widgets.docker_window import DockerWindow
+from kitsu_docker.widgets.info_dialog import InfoDialog
 from kitsu_docker.widgets.responsive_grid import compute_optimal_grid
 from kitsu_docker.widgets.settings_dialog import SettingsDialog
 
@@ -175,6 +176,12 @@ class TestKitsuDocker(unittest.TestCase):
         dlg._apply_current_app_edits()
         self.assertEqual(dlg.config.get_app("kpm").subtitle, "Edited Subtitle")
         dlg.close()
+
+        # Info & Changelog dialog instantiation
+        info_dlg = InfoDialog(cfg.theme, win)
+        self.assertEqual(info_dlg.tabs.count(), 2)
+        self.assertIn("My Modification update", info_dlg.changelog_browser.toPlainText())
+        info_dlg.close()
 
         win.close()
         _APP.processEvents()
