@@ -119,11 +119,18 @@ class DockConfig:
         else:
             apps = defaults.apps
 
-        # Ensure all 8 built-in apps exist even if upgrading config
+        # Ensure all 8 built-in apps exist and migrate broken KPM env/ipc from v1.01-1.03
         existing_ids = {a.id for a in apps}
         for b in defaults.apps:
             if b.builtin and b.id not in existing_ids:
                 apps.append(b)
+            elif b.id == "kpm":
+                for a in apps:
+                    if a.id == "kpm":
+                        if a.env_overrides.get("PRISM_LIBS", "").endswith("PythonLibs"):
+                            a.env_overrides = dict(b.env_overrides)
+                        if a.ipc_kind == "prism_tray":
+                            a.ipc_kind = "none"
 
         raw_pages = data.get("pages")
         if isinstance(raw_pages, list) and raw_pages:

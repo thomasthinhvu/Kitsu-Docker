@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.03` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.04` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-02]
+  - **Version 1.04:** Sửa lỗi không mở được `KPM HUB` do `PRISM_LIBS` trỏ nhầm vào `PythonLibs` và `prism_tray` IPC chặn khởi chạy (kèm tự động migrate config cũ), đồng thời thêm khung chỉnh sửa đường dẫn & runtime của từng app (`Label`, `Subtitle`, `Script/Target`, `Working Dir`, `Python Exe`, `Runtime Mode`) trong Settings -> Apps & Macros.
   - **Version 1.03:** Tối ưu độ mượt khi kéo chỉnh kích thước bằng cache `(cols, rows)` trong `ResponsiveDeckGrid.relayout()`, tự động lưu vị trí & kích thước cửa sổ ngay sau khi di chuyển/resize, hiện tooltip tên plugin tức thì khi rê chuột, tự thu nhỏ cỡ chữ nút khi hẹp để đọc rõ không bị cắt chữ, và hiển thị đúng dấu `&` trên nút `DCC & MACROS`.
   - **Version 1.02:** Sửa lỗi vỡ giao diện & mất thao tác khi kéo qua màn hình khác độ phân giải/DPI bằng native OS `startSystemMove`/`startSystemResize`, `PassThrough` High-DPI policy, vẽ opacity qua `QPainter` alpha (bỏ xung đột `WS_EX_LAYERED`), tự làm mới `QBackingStore` & kẹp kích thước khi `screenChanged`/`DevicePixelRatioChange`, hỗ trợ `Alt + Drag` ở mọi vị trí và ẩn header theo nấc độ rộng.
   - **Version 1.01:** Phát hành hoàn chỉnh KITSU DOCKER với đủ 8 công cụ VIBE_CODE, engine khởi chạy 3 tầng (`warm_worker.py`), giao diện HUD kéo giãn 8 hướng, 5 chủ đề Sci-Fi, icon vector `QPainterPath`, và toàn bộ 5 nâng cấp Pro (#1 Kéo-thả file, #2 Phím tắt `Ctrl+Alt+K`, #3 Đa trang & Macro, #4 Telemetry HUD, #5 Companion HTTP API & HTML5 Web Deck).

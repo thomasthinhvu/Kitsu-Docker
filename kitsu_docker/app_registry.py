@@ -76,8 +76,7 @@ def get_kpm_python_libs() -> List[str]:
 def get_builtin_apps() -> List[AppEntry]:
     """Return the 8 verified VIBE_CODE pipeline tools from PLAN.md."""
     kpm_root = str(VIBE_CODE_ROOT / "KITSU-PROJECT-manager" / "KPM 1.0")
-    kpm_libs = str(VIBE_CODE_ROOT / "KITSU-PROJECT-manager" / "KPM 1.0" / "PythonLibs")
-    kpm_prefs = str(Path.home() / "Documents" / "KPM")
+    kpm_prefs = str(Path(kpm_root) / "UserPrefs")
 
     return [
         AppEntry(
@@ -92,13 +91,12 @@ def get_builtin_apps() -> List[AppEntry]:
             runtime_mode="kpm_python",
             env_overrides={
                 "PRISM_ROOT": kpm_root,
-                "PRISM_LIBS": kpm_libs,
+                "PRISM_LIBS": kpm_root,
                 "PRISM_USER_PREFS": kpm_prefs,
+                "PRISM_USE_PLUGIN_CONFIG": "0",
             },
             window_titles=["Kitsu Project Manager", "Prism"],
-            ipc_kind="prism_tray",
-            ipc_host="127.0.0.1",
-            ipc_port=7571,
+            ipc_kind="none",
             drop_extensions=[".nk", ".nknc", ".nkind", ".hip", ".ma", ".mb", ".blend"],
             drop_flag="--open",
             accepts_folders=True,

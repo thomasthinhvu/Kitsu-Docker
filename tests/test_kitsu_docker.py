@@ -65,6 +65,18 @@ class TestKitsuDocker(unittest.TestCase):
         for app in apps:
             self.assertTrue(os.path.isfile(app.script_path), f"Missing script for {app.id}: {app.script_path}")
 
+        kpm = apps[0]
+        self.assertEqual(kpm.env_overrides.get("PRISM_LIBS"), kpm.working_dir)
+        self.assertEqual(kpm.ipc_kind, "none")
+
+        # Verify migration of old broken KPM config
+        raw = DockConfig.default().to_dict()
+        raw["apps"][0]["env_overrides"]["PRISM_LIBS"] = kpm.working_dir + "\\PythonLibs"
+        raw["apps"][0]["ipc_kind"] = "prism_tray"
+        migrated = DockConfig.from_dict(raw)
+        self.assertEqual(migrated.get_app("kpm").env_overrides.get("PRISM_LIBS"), kpm.working_dir)
+        self.assertEqual(migrated.get_app("kpm").ipc_kind, "none")
+
     def test_02_config_atomic_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = Path(tmp) / "config.json"
@@ -155,9 +167,13 @@ class TestKitsuDocker(unittest.TestCase):
         _APP.processEvents()
         self.assertIn("macro_comp_session", win.grid.buttons)
 
-        # Settings dialog instantiation
+        # Settings dialog instantiation & app path editor
         dlg = SettingsDialog(cfg, win)
         self.assertEqual(dlg.tabs.count(), 4)
+        self.assertTrue(dlg.edit_app_script.text().endswith("PrismCore.py"))
+        dlg.edit_app_subtitle.setText("Edited Subtitle")
+        dlg._apply_current_app_edits()
+        self.assertEqual(dlg.config.get_app("kpm").subtitle, "Edited Subtitle")
         dlg.close()
 
         win.close()

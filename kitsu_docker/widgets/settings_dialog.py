@@ -42,7 +42,8 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.config = DockConfig.from_dict(deepcopy(config.to_dict()))
         self.setWindowTitle("KITSU DOCKER — Settings")
-        self.resize(680, 520)
+        self.resize(720, 600)
+        self._editing_app_id: Optional[str] = None
         self._apply_style()
 
         root = QVBoxLayout(self)
@@ -246,12 +247,12 @@ class SettingsDialog(QDialog):
         p_btns.addWidget(btn_del_page)
         left.addLayout(p_btns)
 
-        # Right: Apps & Macros
+        # Right: Apps & Macros + Path Editor
         right = QVBoxLayout()
         right.addWidget(QLabel("Registered Apps & Macros:"))
         self.list_apps = QListWidget()
-        self._refresh_apps_list()
-        right.addWidget(self.list_apps)
+        self.list_apps.currentItemChanged.connect(self._on_app_selected)
+        right.addWidget(self.list_apps, 1)
 
         a_btns = QHBoxLayout()
         btn_add_app = QPushButton("+ Custom App")
@@ -268,18 +269,137 @@ class SettingsDialog(QDialog):
         a_btns.addWidget(btn_del_app)
         right.addLayout(a_btns)
 
+        # App Path & Details Editor
+        ed_grp = QGroupBox("Selected App / Path Editor")
+        ed_form = QFormLayout(ed_grp)
+        self.edit_app_label = QLineEdit()
+        self.edit_app_subtitle = QLineEdit()
+
+        s_row = QHBoxLayout()
+        self.edit_app_script = QLineEdit()
+        self.edit_app_script.setPlaceholderText("Script / .bat / .exe / URL path")
+        btn_browse_script = QPushButton("Browse...")
+        btn_browse_script.clicked.connect(self._browse_app_script)
+        s_row.addWidget(self.edit_app_script)
+        s_row.addWidget(btn_browse_script)
+
+        w_row = QHBoxLayout()
+        self.edit_app_cwd = QLineEdit()
+        self.edit_app_cwd.setPlaceholderText("Working directory (optional)")
+        btn_browse_cwd = QPushButton("Browse...")
+        btn_browse_cwd.clicked.connect(self._browse_app_cwd)
+        w_row.addWidget(self.edit_app_cwd)
+        w_row.addWidget(btn_browse_cwd)
+
+        p_row = QHBoxLayout()
+        self.edit_app_python = QLineEdit()
+        self.edit_app_python.setPlaceholderText("Override Python exe (optional)")
+        btn_browse_app_py = QPushButton("Browse...")
+        btn_browse_app_py.clicked.connect(self._browse_app_python)
+        p_row.addWidget(self.edit_app_python)
+        p_row.addWidget(btn_browse_app_py)
+
+        self.cmb_app_runtime = QComboBox()
+        for rmode in ("warm_kpm", "kpm_python", "venv_python", "system_exe"):
+            self.cmb_app_runtime.addItem(rmode, rmode)
+
+        btn_apply_app = QPushButton("Apply App Edits")
+        btn_apply_app.clicked.connect(self._apply_current_app_edits)
+
+        ed_form.addRow("Label:", self.edit_app_label)
+        ed_form.addRow("Subtitle:", self.edit_app_subtitle)
+        ed_form.addRow("Script / Target:", s_row)
+        ed_form.addRow("Working Dir:", w_row)
+        ed_form.addRow("Python Exe:", p_row)
+        ed_form.addRow("Runtime Mode:", self.cmb_app_runtime)
+        ed_form.addRow("", btn_apply_app)
+        right.addWidget(ed_grp)
+
+        self._refresh_apps_list()
+        if self.list_apps.count() > 0:
+            self.list_apps.setCurrentRow(0)
+
         layout.addLayout(left, 1)
         layout.addLayout(right, 2)
         self.tabs.addTab(tab, "Apps && Macros")
 
     def _refresh_apps_list(self) -> None:
+        current_id = self._editing_app_id
+        self.list_apps.blockSignals(True)
         self.list_apps.clear()
-        for app in self.config.apps:
+        target_row = -1
+        for idx, app in enumerate(self.config.apps):
             state = "ON" if app.enabled else "OFF"
             tag = "BUILTIN" if app.builtin else app.kind.upper()
             item = QListWidgetItem(f"[{state}] {app.label} ({tag}) — {app.subtitle}")
             item.setData(Qt.ItemDataRole.UserRole, app.id)
             self.list_apps.addItem(item)
+            if app.id == current_id:
+                target_row = idx
+        self.list_apps.blockSignals(False)
+        if target_row >= 0:
+            self.list_apps.setCurrentRow(target_row)
+
+    def _on_app_selected(self, current: Optional[QListWidgetItem], previous: Optional[QListWidgetItem]) -> None:
+        if previous is not None:
+            self._save_app_fields(previous.data(Qt.ItemDataRole.UserRole), refresh_list=False)
+        if current is None:
+            self._editing_app_id = None
+            return
+        aid = current.data(Qt.ItemDataRole.UserRole)
+        self._editing_app_id = aid
+        app = self.config.get_app(aid)
+        if not app:
+            return
+        self.edit_app_label.setText(app.label)
+        self.edit_app_subtitle.setText(app.subtitle)
+        self.edit_app_script.setText(app.script_path)
+        self.edit_app_cwd.setText(app.working_dir)
+        self.edit_app_python.setText(app.python_exe)
+        ridx = self.cmb_app_runtime.findData(app.runtime_mode)
+        self.cmb_app_runtime.setCurrentIndex(ridx if ridx >= 0 else 0)
+
+    def _save_app_fields(self, app_id: Optional[str], refresh_list: bool = True) -> None:
+        if not app_id:
+            return
+        app = self.config.get_app(app_id)
+        if not app:
+            return
+        lbl = self.edit_app_label.text().strip()
+        if lbl:
+            app.label = lbl
+        app.subtitle = self.edit_app_subtitle.text().strip()
+        app.script_path = self.edit_app_script.text().strip()
+        app.working_dir = self.edit_app_cwd.text().strip()
+        app.python_exe = self.edit_app_python.text().strip()
+        app.runtime_mode = str(self.cmb_app_runtime.currentData() or app.runtime_mode)
+        if refresh_list:
+            self._refresh_apps_list()
+
+    def _apply_current_app_edits(self) -> None:
+        self._save_app_fields(self._editing_app_id, refresh_list=True)
+
+    def _browse_app_script(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select App Script or Executable",
+            self.edit_app_script.text().strip(),
+            "Scripts & Executables (*.py *.bat *.cmd *.exe *.sh);;All Files (*)",
+        )
+        if path:
+            self.edit_app_script.setText(path)
+
+    def _browse_app_cwd(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Select Working Directory", self.edit_app_cwd.text().strip())
+        if folder:
+            self.edit_app_cwd.setText(folder)
+
+    def _browse_app_python(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select Python Executable", self.edit_app_python.text().strip(), "Executables (*.exe);;All Files (*)"
+        )
+        if path:
+            self.edit_app_python.setText(path)
 
     def _browse_python(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Select Python Executable", "", "Executables (*.exe);;All Files (*)")
@@ -389,6 +509,7 @@ class SettingsDialog(QDialog):
         self._refresh_apps_list()
 
     def _on_accept(self) -> None:
+        self._save_app_fields(self._editing_app_id, refresh_list=False)
         self.config.always_on_top = self.chk_always_on_top.isChecked()
         self.config.lock_geometry = self.chk_lock_geom.isChecked()
         self.config.snap_to_edges = self.chk_snap.isChecked()
