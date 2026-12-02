@@ -1,0 +1,48 @@
+# KITSU DOCKER — Trình Khởi Chạy Pipeline Sci-Fi Dạng Stream Deck
+
+[English](README.md) | **Tiếng Việt**
+
+> **Phiên bản:** `1.02` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+
+**KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
+
+---
+
+## Tính năng nổi bật
+
+- **Cô lập tiến trình (Zero-Freeze / Zero-Crash)**: Mọi ứng dụng chạy trong tiến trình OS tách biệt hoàn toàn (`DETACHED_PROCESS` trên Windows, `start_new_session=True` trên macOS/Linux).
+- **Kiến trúc Khởi chạy Siêu tốc 3 Tầng**:
+  1. **Tầng 1 — Focus / IPC Wake tức thì (`< 10 ms`)**: Tự động đưa cửa sổ đang chạy lên trên thay vì mở trùng (`Shift+Click` để mở thêm cửa sổ mới).
+  2. **Tầng 2 — Hyper-Warm Standby Pool (`~80–150 ms`)**: Tiến trình `Python + PySide6` chờ sẵn trong RAM giúp khởi chạy các tool PySide6 qua localhost trong `< 1 ms`.
+  3. **Tầng 3 — Direct Spawn không qua shell**: Gọi trực tiếp `pythonw.exe` / `.venv` kèm bootstrap `PythonLibs` vào `sys.path`.
+- **Đủ 8 công cụ VIBE_CODE Pipeline**:
+  - `KPM HUB`, `DATA SYNC`, `FEEDBACK`, `JKRENDER+`, `NUKE FARM`, `EXR MEDIA`, `COLLECT`, `AUTOWRITE`.
+- **5 Nâng cấp Pro v1.01 (#1–#5)**:
+  - **#1 Kéo-thả file trực tiếp vào nút**: Thả `.nk` / `.nknc` / `.nkind` / `.exr` / `.mov` hoặc thư mục để mở thẳng trong tool tương ứng.
+  - **#2 Phím tắt triệu hồi toàn cục (`Ctrl+Alt+K`)**: Win32 `RegisterHotKey` + CLI `--summon` IPC.
+  - **#3 Đa trang (Multi-Page) & Nút Macro 1-Click**: Chuyển trang `KITSU CORE` / `DCC & MACROS` bằng phím `1..9` hoặc cuộn chuột.
+  - **#4 Thanh Telemetry Hệ thống Trực tiếp**: Hiển thị `CPU % • RAM % • GPU %` theo thời gian thực.
+  - **#5 Companion HTTP API & HTML5 Web Deck (`127.0.0.1:47900`)**: Điều khiển từ xa qua điện thoại/máy tính bảng hoặc script (`GET /api/status`, `POST /api/launch/<app_id>`, `POST /api/stop/<app_id>`, `POST /api/page/<index_or_name>`).
+
+---
+
+## Khởi chạy nhanh
+
+- **Windows (Không hiện cửa sổ console):** Nhấp đúp `KITSU_DOCKER.vbs` (hoặc chạy `KITSU_DOCKER.bat`).
+- **macOS / Linux:** Chạy `./KITSU_DOCKER.command` hoặc `./KITSU_DOCKER.sh`.
+- **Chạy kiểm thử tự động:**
+  ```powershell
+  & "C:\Users\Admin\.nuke\nuke\apps\VIBE_CODE\KITSU-PROJECT-manager\KPM 1.0\Python313\python.exe" -u "tests\test_kitsu_docker.py"
+  ```
+
+---
+
+## My Modification update
+
+- [26-12-02]
+  - **Version 1.02:** Sửa lỗi vỡ giao diện & mất thao tác khi kéo qua màn hình khác độ phân giải/DPI bằng native OS `startSystemMove`/`startSystemResize`, `PassThrough` High-DPI policy, vẽ opacity qua `QPainter` alpha (bỏ xung đột `WS_EX_LAYERED`), tự làm mới `QBackingStore` & kẹp kích thước khi `screenChanged`/`DevicePixelRatioChange`, hỗ trợ `Alt + Drag` ở mọi vị trí và ẩn header theo nấc độ rộng.
+  - **Version 1.01:** Phát hành hoàn chỉnh KITSU DOCKER với đủ 8 công cụ VIBE_CODE, engine khởi chạy 3 tầng (`warm_worker.py`), giao diện HUD kéo giãn 8 hướng, 5 chủ đề Sci-Fi, icon vector `QPainterPath`, và toàn bộ 5 nâng cấp Pro (#1 Kéo-thả file, #2 Phím tắt `Ctrl+Alt+K`, #3 Đa trang & Macro, #4 Telemetry HUD, #5 Companion HTTP API & HTML5 Web Deck).
+
+## Giấy phép
+
+Dự án được phát hành theo giấy phép [MIT License](LICENSE).

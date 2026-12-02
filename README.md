@@ -1,1 +1,48 @@
-# Kitsu-Docker
+# KITSU DOCKER — Sci-Fi Stream-Deck Pipeline Launcher
+
+**English** | [Tiếng Việt](README.vi.md)
+
+> **Version:** `1.02` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+
+**KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
+
+---
+
+## Key Features
+
+- **Zero-Freeze / Zero-Crash Isolation**: Every launched app runs in a completely detached OS process (`DETACHED_PROCESS` on Windows, `start_new_session=True` on macOS/Linux).
+- **3-Tier Hyper-Speed Launch Architecture**:
+  1. **Tier 1 — Instant Focus / IPC Wake (`< 10 ms`)**: Raises & focuses already-running windows via native Win32/macOS/Linux focus or TCP/HTTP IPC (`Shift+Click` forces a new instance).
+  2. **Tier 2 — Hyper-Warm Standby Pool (`~80–150 ms`)**: Pre-warmed `Python + PySide6` standby worker in RAM dispatches pure-PySide6 tools over localhost loopback in `< 1 ms`.
+  3. **Tier 3 — Zero-Shell Direct Spawn**: Invokes `pythonw.exe` / `.venv` executables directly with explicit `PythonLibs` `sys.path` bootstrapping.
+- **8 Verified VIBE_CODE Pipeline Tools**:
+  - `KPM HUB` (`PrismCore.py`), `DATA SYNC` (`data_kitsu_tools.py`), `FEEDBACK` (`kitsu_feedback.py`), `JKRENDER+` (`JKrender/run_app.py`), `NUKE FARM` (`NUKE RENDER MANAGER/run_app.py`), `EXR MEDIA` (`autoMedia/exr-converter/main.py`), `COLLECT` (`autocollect/autoCollect/app.py`), `AUTOWRITE` (`autowrite/autoWrite_universal/portable_preview.py`).
+- **v1.01 Pro Enhancements (#1–#5)**:
+  - **#1 Drag-and-Drop File Routing**: Drop `.nk` / `.nknc` / `.nkind` / `.exr` / `.mov` / folders directly onto dock buttons.
+  - **#2 Global Quick-Summon Hotkey (`Ctrl+Alt+K`)**: Native Win32 `RegisterHotKey` + CLI `--summon` IPC.
+  - **#3 Multi-Page Profiles & 1-Click Macros**: Switch between `KITSU CORE` and `DCC & MACROS` (or custom pages) with `1..9` keys or mouse wheel.
+  - **#4 Live Mini System Telemetry HUD**: Real-time `CPU % • RAM % • GPU %` in the dock header.
+  - **#5 Local HTTP Companion API & HTML5 Web Deck (`127.0.0.1:47900`)**: Control your dock wirelessly from a phone/tablet or external scripts (`GET /api/status`, `POST /api/launch/<app_id>`, `POST /api/stop/<app_id>`, `POST /api/page/<index_or_name>`).
+
+---
+
+## Quick Start
+
+- **Windows (Zero-Console):** Double-click `KITSU_DOCKER.vbs` (or run `KITSU_DOCKER.bat`).
+- **macOS / Linux:** Run `./KITSU_DOCKER.command` or `./KITSU_DOCKER.sh`.
+- **Automated Tests:**
+  ```powershell
+  & "C:\Users\Admin\.nuke\nuke\apps\VIBE_CODE\KITSU-PROJECT-manager\KPM 1.0\Python313\python.exe" -u "tests\test_kitsu_docker.py"
+  ```
+
+---
+
+## My Modification update
+
+- [26-12-02]
+  - **Version 1.02:** Fix multi-monitor mixed-DPI & mixed-resolution UI distortion/unresponsiveness using native OS `startSystemMove`/`startSystemResize`, `PassThrough` High-DPI policy, `QPainter` alpha opacity (removing `WS_EX_LAYERED` conflict), `screenChanged`/`DevicePixelRatioChange` backing-store refresh & screen clamping, `Alt + Drag` anywhere, and progressive header collapse.
+  - **Version 1.01:** Initial complete release of KITSU DOCKER with all 8 VIBE_CODE pipeline tools, 3-tier hyper-launch engine (`warm_worker.py`), responsive 8-direction resize HUD, 5 Sci-Fi themes, procedural `QPainterPath` vector icons, and all 5 Pro Enhancements (#1 Drag-and-Drop, #2 Global Hotkey `Ctrl+Alt+K`, #3 Multi-Page & Macros, #4 Live Telemetry HUD, #5 Companion HTTP API & HTML5 Web Deck).
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

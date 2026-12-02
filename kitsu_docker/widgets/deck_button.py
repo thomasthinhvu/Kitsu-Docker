@@ -1,0 +1,329 @@
+"""Chamfered Sci-Fi Stream Deck keycap button with 4 scale tiers, live animations, and drag-and-drop."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import List
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDropEvent,
+    QFont,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
+from PySide6.QtWidgets import QWidget
+
+from kitsu_docker.app_registry import AppEntry
+from kitsu_docker.icons import paint_app_icon
+from kitsu_docker.themes import SciFiTheme
+
+
+class DeckButton(QWidget):
+    """Responsive Stream Deck keycap widget."""
+
+    clicked_app = Signal(str, bool)          # (app_id, force_new)
+    files_dropped = Signal(str, list)        # (app_id, list[str])
+    context_requested = Signal(str, QPoint)  # (app_id, global_pos)
+
+    def __init__(self, app: AppEntry, theme: SciFiTheme, parent=None) -> None:
+        super().__init__(parent)
+        self.app = app
+        self.theme = theme
+        self.running = False
+        self.booting = False
+        self.hovered = False
+        self.drag_over = False
+        self.pids: List[int] = []
+        self.ram_mb: float = 0.0
+        self.animation_style: str = "plasma_orbit"
+        self.anim_phase: float = 0.0
+
+        self.setMouseTracking(True)
+        self.setAcceptDrops(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(f"{app.label} — {app.subtitle}")
+
+    def set_theme(self, theme: SciFiTheme) -> None:
+        self.theme = theme
+        self.update()
+
+    def set_runtime_state(self, running: bool, pids: List[int], ram_mb: float) -> None:
+        changed = (self.running != running) or (len(self.pids) != len(pids)) or (abs(self.ram_mb - ram_mb) >= 1.0)
+        self.running = running
+        self.pids = list(pids)
+        self.ram_mb = ram_mb
+        if running and self.booting:
+            self.booting = False
+            changed = True
+        if changed:
+            self.update()
+
+    def set_booting(self, booting: bool) -> None:
+        if self.booting != booting:
+            self.booting = booting
+            self.update()
+
+    def needs_animation(self) -> bool:
+        if self.booting or self.hovered:
+            return True
+        if self.running and self.animation_style != "minimal":
+            return True
+        return False
+
+    def advance_animation(self, phase: float) -> None:
+        self.anim_phase = phase
+        if self.needs_animation():
+            self.update()
+
+    def scale_tier(self) -> str:
+        m = min(self.width(), self.height())
+        if m < 48:
+            return "micro"
+        if m < 76:
+            return "compact"
+        if m < 130:
+            return "deck"
+        return "expanded"
+
+    def enterEvent(self, event) -> None:  # type: ignore[override]
+        self.hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        self.hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            if event.modifiers() & Qt.KeyboardModifier.AltModifier:
+                event.ignore()
+                return
+            force_new = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            self.clicked_app.emit(self.app.id, force_new)
+            event.accept()
+            return
+        if event.button() == Qt.MouseButton.RightButton:
+            self.context_requested.emit(self.app.id, event.globalPosition().toPoint())
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def _accepts_urls(self, urls) -> List[str]:
+        paths: List[str] = []
+        for u in urls:
+            if u.isLocalFile():
+                p = u.toLocalFile()
+                if Path(p).is_dir() and self.app.accepts_folders:
+                    paths.append(p)
+                elif not self.app.drop_extensions:
+                    if self.app.kind == "app":
+                        paths.append(p)
+                else:
+                    ext = Path(p).suffix.lower()
+                    if ext in [e.lower() for e in self.app.drop_extensions]:
+                        paths.append(p)
+        return paths
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # type: ignore[override]
+        if event.mimeData().hasUrls():
+            valid = self._accepts_urls(event.mimeData().urls())
+            if valid:
+                self.drag_over = True
+                self.update()
+                event.acceptProposedAction()
+                return
+        event.ignore()
+
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:  # type: ignore[override]
+        self.drag_over = False
+        self.update()
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event: QDropEvent) -> None:  # type: ignore[override]
+        self.drag_over = False
+        self.update()
+        if event.mimeData().hasUrls():
+            valid = self._accepts_urls(event.mimeData().urls())
+            if valid:
+                self.files_dropped.emit(self.app.id, valid)
+                event.acceptProposedAction()
+                return
+        event.ignore()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        w, h = self.width(), self.height()
+        if w < 8 or h < 8:
+            return
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        tier = self.scale_tier()
+        accent = QColor(self.app.accent_color)
+        rect = QRectF(2.0, 2.0, w - 4.0, h - 4.0)
+        chamfer = min(10.0, min(w, h) * 0.14)
+
+        key_path = QPainterPath()
+        x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
+        key_path.moveTo(x0 + chamfer, y0)
+        key_path.lineTo(x1 - chamfer * 0.4, y0)
+        key_path.lineTo(x1, y0 + chamfer * 0.4)
+        key_path.lineTo(x1, y1 - chamfer)
+        key_path.lineTo(x1 - chamfer, y1)
+        key_path.lineTo(x0 + chamfer * 0.4, y1)
+        key_path.lineTo(x0, y1 - chamfer * 0.4)
+        key_path.lineTo(x0, y0 + chamfer)
+        key_path.closeSubpath()
+
+        # Background fill
+        if self.running:
+            bg = QColor(self.theme.bg_button_active)
+        elif self.hovered:
+            bg = QColor(self.theme.bg_button_hover)
+        else:
+            bg = QColor(self.theme.bg_button_idle)
+
+        if self.running and self.animation_style == "pulse_aura":
+            pulse = 0.5 + 0.5 * math.sin(self.anim_phase * 2.0 * math.pi)
+            bg = bg.lighter(int(100 + 18 * pulse))
+
+        grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        grad.setColorAt(0.0, bg.lighter(115))
+        grad.setColorAt(1.0, bg.darker(115))
+        p.fillPath(key_path, grad)
+
+        # Running / Booting subtle tint
+        if self.running or self.booting or self.drag_over:
+            tint = QColor(accent)
+            tint.setAlpha(38 if self.drag_over else (28 if self.running else 20))
+            p.fillPath(key_path, tint)
+
+        # Glass sheen on Deck / Expanded
+        if tier in ("deck", "expanded"):
+            sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
+            sheen.setColorAt(0.0, QColor(255, 255, 255, 22))
+            sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.fillPath(key_path, sheen)
+
+        # Border
+        if self.drag_over:
+            border_color = accent
+            border_w = 2.2
+        elif self.running:
+            border_color = accent
+            border_w = 1.6
+        elif self.hovered:
+            border_color = QColor(accent)
+            border_color.setAlpha(200)
+            border_w = 1.4
+        else:
+            border_color = QColor(self.theme.border_idle)
+            border_w = 1.0
+
+        p.setPen(QPen(border_color, border_w))
+        p.drawPath(key_path)
+
+        # Live animations
+        if self.booting:
+            # High-speed orbital scanner arc
+            scan_r = min(w, h) * 0.36
+            scan_rect = QRectF(rect.center().x() - scan_r, rect.center().y() - scan_r, scan_r * 2, scan_r * 2)
+            p.setPen(QPen(accent, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            start_deg = int((self.anim_phase * 360.0) % 360)
+            p.drawArc(scan_rect, -start_deg * 16, 110 * 16)
+        elif self.running and self.animation_style == "plasma_orbit":
+            p.save()
+            p.setClipPath(key_path)
+            ang = self.anim_phase * 2.0 * math.pi
+            orbit_x = rect.center().x() + math.cos(ang) * (w * 0.48)
+            orbit_y = rect.center().y() + math.sin(ang) * (h * 0.48)
+            glow_c = QColor(accent)
+            glow_c.setAlpha(220)
+            p.setPen(QPen(glow_c, 3.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawPoint(QPointF(orbit_x, orbit_y))
+            p.restore()
+        elif self.running and self.animation_style == "scanline":
+            p.save()
+            p.setClipPath(key_path)
+            y_scan = rect.top() + (self.anim_phase % 1.0) * rect.height()
+            sc_c = QColor(accent)
+            sc_c.setAlpha(95)
+            p.setPen(QPen(sc_c, 1.8))
+            p.drawLine(QPointF(rect.left(), y_scan), QPointF(rect.right(), y_scan))
+            p.restore()
+
+        # Icon placement by tier
+        glow_amt = 1.0 if self.running else (0.55 if self.hovered else 0.1)
+        if tier == "micro":
+            icon_rect = QRectF(rect.left() + 4, rect.top() + 4, rect.width() - 8, rect.height() - 8)
+            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+        elif tier == "compact":
+            icon_h = rect.height() * 0.56
+            icon_rect = QRectF(rect.left() + 6, rect.top() + 5, rect.width() - 12, icon_h)
+            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            self._draw_label(p, QRectF(rect.left() + 3, rect.top() + icon_h + 4, rect.width() - 6, rect.height() - icon_h - 6), 8.5)
+        elif tier == "deck":
+            icon_h = rect.height() * 0.55
+            icon_rect = QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, icon_h)
+            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            self._draw_label(p, QRectF(rect.left() + 4, rect.top() + icon_h + 7, rect.width() - 8, 20), 9.5)
+        else:  # expanded
+            icon_h = rect.height() * 0.48
+            icon_rect = QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, icon_h)
+            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            lbl_y = rect.top() + icon_h + 12
+            self._draw_label(p, QRectF(rect.left() + 6, lbl_y, rect.width() - 12, 20), 10.5)
+            # Subtitle
+            p.setPen(QColor(self.theme.text_secondary))
+            p.setFont(QFont("Segoe UI", 8))
+            p.drawText(
+                QRectF(rect.left() + 6, lbl_y + 19, rect.width() - 12, 16),
+                Qt.AlignmentFlag.AlignCenter,
+                self.app.subtitle,
+            )
+            # Live RAM & instance count
+            if self.running:
+                meta = f"{int(round(self.ram_mb))} MB" if self.ram_mb > 0 else "ONLINE"
+                if len(self.pids) > 1:
+                    meta = f"×{len(self.pids)} • {meta}"
+                p.setPen(accent)
+                p.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
+                p.drawText(
+                    QRectF(rect.left() + 6, rect.bottom() - 20, rect.width() - 12, 16),
+                    Qt.AlignmentFlag.AlignCenter,
+                    meta,
+                )
+
+        # Online status LED
+        led_r = 3.2 if tier == "micro" else 4.0
+        led_pos = QPointF(rect.right() - 9.0, rect.top() + 9.0)
+        if self.running:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(accent)
+            p.drawEllipse(led_pos, led_r, led_r)
+        elif self.booting:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(self.theme.warning))
+            p.drawEllipse(led_pos, led_r, led_r)
+        else:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(self.theme.border_idle))
+            p.drawEllipse(led_pos, led_r * 0.75, led_r * 0.75)
+
+        p.end()
+
+    def _draw_label(self, p: QPainter, rect: QRectF, pt_size: float) -> None:
+        p.setPen(QColor(self.theme.text_primary))
+        font = QFont("Segoe UI", int(round(pt_size)), QFont.Weight.Bold)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.7)
+        p.setFont(font)
+        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.app.label)
