@@ -30,9 +30,19 @@ _bootstrap_paths()
 
 IPC_FILE = Path.home() / ".kitsu_docker" / "ipc.json"
 CRASH_LOG = Path.home() / ".kitsu_docker" / "crash.log"
+VERSION_FILE = Path(__file__).resolve().parent / "VERSION"
 
 
-def _try_summon_existing() -> bool:
+def _read_disk_version() -> str:
+    try:
+        if VERSION_FILE.is_file():
+            return VERSION_FILE.read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    return "1.14"
+
+
+def _try_summon_or_upgrade_existing() -> bool:
     if not IPC_FILE.is_file():
         return False
     try:
@@ -40,9 +50,34 @@ def _try_summon_existing() -> bool:
         port = int(info.get("port", 0))
         if not port:
             return False
-        with socket.create_connection(("127.0.0.1", port), timeout=0.35) as sock:
-            sock.sendall(b'{"action":"summon"}\n')
-        return True
+        running_ver = str(info.get("version") or "")
+        disk_ver = _read_disk_version()
+        if running_ver == disk_ver:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.35) as sock:
+                sock.sendall(b'{"action":"summon"}\n')
+            return True
+
+        # Code on disk was updated -> ask old instance to quit (or terminate its PID)
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.35) as sock:
+                sock.sendall(b'{"action":"quit"}\n')
+        except Exception:
+            pass
+        old_pid = int(info.get("pid") or 0)
+        if old_pid and old_pid != os.getpid():
+            import time
+            time.sleep(0.4)
+            try:
+                import psutil
+                if psutil.pid_exists(old_pid):
+                    p = psutil.Process(old_pid)
+                    for ch in p.children(recursive=True):
+                        ch.terminate()
+                    p.terminate()
+                    p.wait(timeout=1.5)
+            except Exception:
+                pass
+        return False
     except Exception:
         return False
 
@@ -53,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--minimized", action="store_true", help="Start minimized to system tray")
     args = parser.parse_args(argv)
 
-    if _try_summon_existing():
+    if _try_summon_or_upgrade_existing():
         return 0
 
     from PySide6.QtCore import QObject, Qt, Signal
@@ -70,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
 
     class _IPCBridge(QObject):
         summon_requested = Signal()
+        quit_requested = Signal()
 
     app = QApplication(sys.argv)
     app.setApplicationName("KITSU DOCKER")
@@ -79,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     window = DockerWindow(cfg, start_services=True)
     bridge = _IPCBridge()
     bridge.summon_requested.connect(window.summon_dock)
+    bridge.quit_requested.connect(app.quit)
 
     # Start lightweight single-instance IPC server
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -86,7 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     srv.listen(4)
     port = srv.getsockname()[1]
     IPC_FILE.parent.mkdir(parents=True, exist_ok=True)
-    IPC_FILE.write_text(json.dumps({"host": "127.0.0.1", "port": port, "pid": os.getpid()}), encoding="utf-8")
+    IPC_FILE.write_text(
+        json.dumps({"host": "127.0.0.1", "port": port, "pid": os.getpid(), "version": _read_disk_version()}),
+        encoding="utf-8",
+    )
 
     stop_ipc = threading.Event()
 
@@ -97,7 +137,9 @@ def main(argv: list[str] | None = None) -> int:
                 conn, _ = srv.accept()
                 data = conn.recv(1024)
                 conn.close()
-                if b"summon" in data:
+                if b"quit" in data:
+                    bridge.quit_requested.emit()
+                elif b"summon" in data:
                     bridge.summon_requested.emit()
             except socket.timeout:
                 continue

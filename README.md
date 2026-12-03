@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.13` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.14` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-03]
+  - **Version 1.14:** Auto-upgrade stale background `KITSU DOCKER` instances when launching `KITSU_DOCKER.bat`/`.vbs` (version-aware single-instance IPC in `main.py`), and escape `&` in `Lock Position && Size` and `Info && Changelog...` menu labels.
   - **Version 1.13:** Fix `Data Kitsu Tools` SSO startup when `session.json` is absent, preserve real Kitsu web URL in `KPM HUB` `getRemoteUrl()`, isolate `KitsuEdgeGateway` cache keys per user with automatic 7-day / 200 MB pruning, add Live Cache Stats Tooltip on the dock Kitsu button, add 1-click `Check Health` in Settings -> Apps & Macros, add live Active Project sync to `Kitsu-Feedback`, and add E2E plugin SSO tests.
   - **Version 1.12:** Make `Login Kitsu` button always visible in the dock header and add `Kitsu SSO Login / Account...`, `Force Sync Kitsu Cache`, and `Logout Kitsu` to both the dock right-click menu and system tray menu; also fix `kitsu_cfg` `NameError` in `Kitsu-Data-tools2.0/data_kitsu_tools.py` so `DATA SYNC` launches cleanly.
   - **Version 1.11:** Add centralized **Kitsu SSO & Local Edge Cache Gateway** (`kitsu_auth.py`, `kitsu_gateway.py`, `kitsu_sync.py`, `kitsu_login_dialog.py`): permanent DPAPI-encrypted login with Logout, Active Project selector & Force Sync on the dock, L1 RAM + L2 SQLite WAL + Thumbnail disk cache, Stale-While-Revalidate, Singleflight coalescing, multipart upload passthrough, Write-Through Invalidation, `Kitsu-Feedback` IPC token wake fix, and fallback-safe SSO adapters across `Kitsu-Feedback v1.10`, `Kitsu-Data-tools2.0`, `JKrender+`, and `KPM HUB`.
