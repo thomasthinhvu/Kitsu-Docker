@@ -88,6 +88,7 @@ class KitsuEdgeGateway:
         self.stats = {"l1_hits": 0, "l2_hits": 0, "disk_hits": 0, "upstream": 0}
         self._db_lock = threading.Lock()
         self._init_db()
+        threading.Thread(target=self.prune_cache, daemon=True, name="KitsuCachePrune").start()
 
     def _init_db(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +114,66 @@ class KitsuEdgeGateway:
                 conn.close()
 
     def _cache_key(self, rel_path: str) -> str:
-        return f"{self.auth.api_url}|{rel_path.lstrip('/')}"
+        user_scope = str(self.auth.user.get("id") or self.auth.email or "anon")
+        return f"{self.auth.api_url}|{user_scope}|{rel_path.lstrip('/')}"
+
+    def get_cache_stats(self) -> Dict[str, Any]:
+        hits = self.stats["l1_hits"] + self.stats["l2_hits"] + self.stats["disk_hits"]
+        total = hits + self.stats["upstream"]
+        rate = round((hits / total) * 100.0, 1) if total > 0 else 100.0
+        with self._l1_lock:
+            l1_count = len(self._l1)
+        return {
+            **self.stats,
+            "total_hits": hits,
+            "total_requests": total,
+            "hit_rate_pct": rate,
+            "l1_entries": l1_count,
+        }
+
+    def prune_cache(self, max_age_days: float = 7.0, max_thumb_mb: float = 200.0) -> None:
+        """Remove stale SQLite rows and cap thumb_cache directory size."""
+        cutoff = time.time() - (max_age_days * 86400.0)
+        try:
+            with self._db_lock:
+                conn = sqlite3.connect(str(self.db_path), timeout=5.0)
+                try:
+                    conn.execute("DELETE FROM api_cache WHERE fetched_at < ?", (cutoff,))
+                    conn.commit()
+                finally:
+                    conn.close()
+        except Exception:
+            pass
+
+        try:
+            if not self.thumb_dir.is_dir():
+                return
+            files = []
+            total_bytes = 0
+            for p in self.thumb_dir.iterdir():
+                if p.is_file():
+                    st = p.stat()
+                    if st.st_mtime < cutoff:
+                        try:
+                            p.unlink()
+                        except OSError:
+                            pass
+                    else:
+                        files.append((st.st_mtime, st.st_size, p))
+                        total_bytes += st.st_size
+            limit_bytes = int(max_thumb_mb * 1024 * 1024)
+            if total_bytes > limit_bytes:
+                files.sort(key=lambda x: x[0])  # oldest first
+                for _mt, sz, p in files:
+                    if total_bytes <= limit_bytes:
+                        break
+                    try:
+                        p.unlink()
+                        total_bytes -= sz
+                    except OSError:
+                        pass
+        except Exception:
+            pass
 
     def _bump_epoch(self, kind: str, detail: str = "") -> None:
         with self._event_cond:

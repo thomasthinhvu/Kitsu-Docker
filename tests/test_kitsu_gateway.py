@@ -291,7 +291,57 @@ class TestKitsuGateway(unittest.TestCase):
                 self.assertEqual(resp.headers.get("X-Kitsu-Cache"), "HIT-RAM")
                 shots = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(shots[0]["name"], "SH010")
+
+            # Verify cache stats & user-scoped key isolation
+            stats = self.gw.get_cache_stats()
+            self.assertGreaterEqual(stats["l1_hits"], 1)
+            self.assertGreater(stats["hit_rate_pct"], 0.0)
+            key_u1 = self.gw._cache_key("data/projects/open")
+            self.auth.user = {"id": "u2", "full_name": "Other User"}
+            key_u2 = self.gw._cache_key("data/projects/open")
+            self.assertNotEqual(key_u1, key_u2)
         finally:
+            srv.stop()
+
+    def test_05_e2e_plugins_sso_and_cache_prune(self) -> None:
+        # Verify cache pruning removes expired entries
+        self.auth.login(self.mock_url, "t@v.io", "pw")
+        self.gw.proxy_request("GET", "data/persons")
+        self.gw.prune_cache(max_age_days=0.0)  # prune everything older than now
+        with self.gw._l1_lock:
+            self.gw._l1.clear()
+        st, _, _, tag = self.gw.proxy_request("GET", "data/persons")
+        self.assertEqual(st, 200)
+        self.assertEqual(tag, "MISS")
+
+        # Verify Data Kitsu Tools & Kitsu Feedback probe_kitsu_docker_session against live CompanionAPIServer
+        srv = CompanionAPIServer(
+            host="127.0.0.1",
+            port=0,
+            kitsu_auth=self.auth,
+            kitsu_gateway=self.gw,
+            kitsu_sync=self.sync,
+        )
+        self.assertTrue(srv.start())
+        old_env = os.environ.get("KITSU_DOCKER_SESSION_URL")
+        try:
+            os.environ["KITSU_DOCKER_SESSION_URL"] = f"http://127.0.0.1:{srv.bound_port}/api/kitsu/session"
+            dkt_dir = str(DOCK_DIR.parent / "Kitsu-Data-tools2.0")
+            kf_dir = str(DOCK_DIR.parent / "Kitsu-Feedback")
+            for d in (dkt_dir, kf_dir):
+                if d not in sys.path:
+                    sys.path.append(d)
+            import importlib
+            dkt_client = importlib.import_module("kitsu_client")
+            sso = dkt_client.probe_kitsu_docker_session(timeout=1.0)
+            self.assertIsNotNone(sso)
+            self.assertTrue(sso["authenticated"])
+            self.assertIn("/kitsu/api", sso["gateway_api_url"])
+        finally:
+            if old_env is None:
+                os.environ.pop("KITSU_DOCKER_SESSION_URL", None)
+            else:
+                os.environ["KITSU_DOCKER_SESSION_URL"] = old_env
             srv.stop()
 
 

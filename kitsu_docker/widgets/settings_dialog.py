@@ -263,10 +263,13 @@ class SettingsDialog(QDialog):
         btn_toggle_app.clicked.connect(self._toggle_selected_app)
         btn_del_app = QPushButton("Delete")
         btn_del_app.clicked.connect(self._delete_selected_app)
+        btn_health = QPushButton("Check Health")
+        btn_health.clicked.connect(self._check_plugins_health)
         a_btns.addWidget(btn_add_app)
         a_btns.addWidget(btn_add_macro)
         a_btns.addWidget(btn_toggle_app)
         a_btns.addWidget(btn_del_app)
+        a_btns.addWidget(btn_health)
         right.addLayout(a_btns)
 
         # App Path & Details Editor
@@ -507,6 +510,23 @@ class SettingsDialog(QDialog):
         for p in self.config.pages:
             p.app_ids = [x for x in p.app_ids if x != aid]
         self._refresh_apps_list()
+
+    def _check_plugins_health(self) -> None:
+        import os
+        from kitsu_docker.app_registry import get_kpm_python_dir
+
+        lines = []
+        kpm_py = get_kpm_python_dir() / "pythonw.exe"
+        lines.append(f"KPM Python313: {'OK' if kpm_py.is_file() else 'MISSING'} ({kpm_py})")
+        lines.append("")
+        for app in self.config.apps:
+            if app.kind != "app":
+                continue
+            ok_script = bool(app.script_path and os.path.exists(app.script_path))
+            ok_cwd = bool(not app.working_dir or os.path.isdir(app.working_dir))
+            status = "OK" if (ok_script and ok_cwd) else "BROKEN"
+            lines.append(f"[{status}] {app.label} — {app.script_path}")
+        QMessageBox.information(self, "KITSU DOCKER — Plugin Health Check", "\n".join(lines))
 
     def _on_accept(self) -> None:
         self._save_app_fields(self._editing_app_id, refresh_list=False)

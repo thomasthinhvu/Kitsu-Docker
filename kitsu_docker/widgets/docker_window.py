@@ -191,6 +191,8 @@ class DockerWindow(QWidget):
         self.kitsu_gateway = KitsuEdgeGateway(self.kitsu_auth)
         self.kitsu_sync = KitsuSyncEngine(self.kitsu_auth, self.kitsu_gateway)
 
+        self._last_warm_summary: Dict[str, Any] = {}
+
         # Engine, Monitor, Hotkey, Companion API, Tray
         self.launcher = HyperLaunchEngine(self.config, kitsu_auth=self.kitsu_auth)
         self.monitor: Optional[DockMonitorThread] = None
@@ -598,6 +600,7 @@ class DockerWindow(QWidget):
         )
 
     def _on_kitsu_synced(self, summary: dict) -> None:
+        self._last_warm_summary = summary if isinstance(summary, dict) else {}
         self.btn_kitsu_sync.setEnabled(True)
         self._update_kitsu_ui_state()
         self._update_header_visibility()
@@ -609,6 +612,7 @@ class DockerWindow(QWidget):
         pname = self.cmb_kitsu_project.itemText(idx)
         if pid and pid != self.kitsu_auth.active_project_id:
             self.kitsu_auth.set_active_project(pid, pname)
+            self.kitsu_gateway._bump_epoch("project_changed", pid)
             self._trigger_kitsu_warm(force=False)
 
     def _update_kitsu_ui_state(self) -> None:
@@ -617,6 +621,17 @@ class DockerWindow(QWidget):
             uname = self.kitsu_auth.user.get("full_name") or self.kitsu_auth.email or "Connected"
             short = uname.split()[0][:12]
             self.btn_kitsu_sso.setText(f"● {short}")
+            stats = self.kitsu_gateway.get_cache_stats()
+            proj_name = self.kitsu_auth.active_project_name or self.kitsu_auth.active_project_id or "(None)"
+            shots_w = self._last_warm_summary.get("shots", "-")
+            thumbs_w = self._last_warm_summary.get("thumbs", "-")
+            self.btn_kitsu_sso.setToolTip(
+                f"Kitsu SSO: {uname}\n"
+                f"Server: {self.kitsu_auth.url}\n"
+                f"Active Project: {proj_name}\n"
+                f"Edge Cache: {stats['hit_rate_pct']}% hit ({stats['l1_entries']} L1)\n"
+                f"Pre-Warmed: {shots_w} shots, {thumbs_w} thumbs"
+            )
             self.btn_kitsu_sso.setStyleSheet(
                 f"QPushButton {{ background: {t.bg_button_idle}; color: #22C55E; "
                 f"border: 1px solid #22C55E; border-radius: 4px; padding: 0 7px; font-size: 10px; font-weight: bold; }}"
@@ -638,6 +653,7 @@ class DockerWindow(QWidget):
             self.cmb_kitsu_project.blockSignals(False)
         else:
             self.btn_kitsu_sso.setText("Login Kitsu")
+            self.btn_kitsu_sso.setToolTip("Click to sign in to Kitsu SSO & enable Edge Cache")
             self.btn_kitsu_sso.setStyleSheet(
                 f"QPushButton {{ background: {t.bg_button_idle}; color: {t.accent_primary}; "
                 f"border: 1px solid {t.accent_primary}; border-radius: 4px; padding: 0 7px; font-size: 10px; font-weight: bold; }}"
