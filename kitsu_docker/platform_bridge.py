@@ -186,13 +186,28 @@ def scan_running_processes(
         script_name = os.path.basename(script) if script else ""
         norm_matchers[aid] = (script, script_name)
 
+    _CANDIDATE_PROC_PREFIXES = (
+        "python",
+        "py",
+        "kpm",
+        "prism",
+        "nuke",
+        "exr",
+        "auto",
+        "jkrender",
+        "kitsu",
+    )
+
     try:
-        for proc in psutil.process_iter(["pid", "name", "cmdline", "memory_info"]):
+        for proc in psutil.process_iter(["pid", "name"]):
             try:
                 pid = proc.info["pid"]
                 if pid in skip_pids:
                     continue
-                cmdline = proc.info.get("cmdline") or []
+                pname = (proc.info.get("name") or "").lower()
+                if not pname.startswith(_CANDIDATE_PROC_PREFIXES):
+                    continue
+                cmdline = proc.cmdline()
                 if not cmdline:
                     continue
                 joined = os.path.normcase(" ".join(cmdline))
@@ -200,7 +215,7 @@ def scan_running_processes(
                 if "warm_worker.py" in joined:
                     continue
 
-                mem_info = proc.info.get("memory_info")
+                mem_info = proc.memory_info()
                 mem_mb = (mem_info.rss / (1024.0 * 1024.0)) if mem_info else 0.0
 
                 for aid, (script_full, script_name) in norm_matchers.items():

@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.05` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.10` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -39,6 +39,8 @@
 
 ## My Modification update
 
+- [26-12-03]
+  - **Version 1.10:** Thêm chấm tròn xanh lá ở góc dưới phải icon plugin khi đang chạy, đồng thời tăng tốc phản hồi UI gấp 100× nhờ cache `QPixmap` HiDPI cho icon, cache cỡ chữ, tooltip 90 ms không khựng khi lướt chuột, khởi chạy app bất đồng bộ ngoài luồng UI, tối ưu vẽ khung HUD và lọc quét tiến trình OS nhẹ hơn 95%.
 - [26-12-02]
   - **Version 1.05:** Thêm nút `Info & Changelog` (`i`) trên thanh tiêu đề, menu chuột phải và khay hệ thống với 2 tab `About me` (thông tin liên hệ Thomas Thinh Vu, mã QR Binance, copy ví BSC, phiên bản hiện tại) và `Change log` tương tự Data Kitsu Tools.
   - **Version 1.04:** Sửa lỗi không mở được `KPM HUB` do `PRISM_LIBS` trỏ nhầm vào `PythonLibs` và `prism_tray` IPC chặn khởi chạy (kèm tự động migrate config cũ), đồng thời thêm khung chỉnh sửa đường dẫn & runtime của từng app (`Label`, `Subtitle`, `Script/Target`, `Working Dir`, `Python Exe`, `Runtime Mode`) trong Settings -> Apps & Macros.

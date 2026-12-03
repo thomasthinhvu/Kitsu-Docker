@@ -312,6 +312,14 @@ class TestKitsuDocker(unittest.TestCase):
             narrow_f = DeckButton._fit_font(label, 52.0, 9.5)
             self.assertLess(narrow_f.pixelSize(), wide_f.pixelSize())
 
+        # Running state green badge & pixmap/text caches populate cleanly
+        kpm_btn = win.grid.buttons["kpm"]
+        kpm_btn.set_runtime_state(True, [99999], 128.0)
+        kpm_btn.repaint()
+        _APP.processEvents()
+        self.assertGreaterEqual(len(kpm_btn._icon_cache), 1)
+        self.assertGreaterEqual(len(kpm_btn._text_cache), 1)
+
         win.close()
         _APP.processEvents()
 

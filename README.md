@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.05` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.10` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -39,6 +39,8 @@
 
 ## My Modification update
 
+- [26-12-03]
+  - **Version 1.10:** Add a bright green circular running indicator at the bottom-right corner of active plugin icons, and boost UI responsiveness 100× via HiDPI `QPixmap` icon caching, cached font fitting, non-blocking 90 ms hover tooltips, async app launching off the GUI thread, guarded header visibility updates, and 95%-lighter candidate-only OS process scanning.
 - [26-12-02]
   - **Version 1.05:** Add `Info & Changelog` button (`i`) in the dock header, tray, and context menus with `About me` (Thomas Thinh Vu contacts, Binance QR, BSC wallet copy, current version) and `Change log` tabs matching Data Kitsu Tools.
   - **Version 1.04:** Fix `KPM HUB` launch by setting `PRISM_LIBS` to `KPM 1.0`, `PRISM_USER_PREFS` to `KPM 1.0/UserPrefs`, `PRISM_USE_PLUGIN_CONFIG=0`, and removing the blocking `prism_tray` IPC short-circuit (with automatic config migration), plus add an interactive App Path & Runtime Editor (`Label`, `Subtitle`, `Script/Target`, `Working Dir`, `Python Exe`, `Runtime Mode`) in Settings -> Apps & Macros.

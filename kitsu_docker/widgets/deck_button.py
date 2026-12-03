@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 from typing import List
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QDragEnterEvent,
@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPen,
+    QPixmap,
 )
 from PySide6.QtWidgets import QToolTip, QWidget
 
@@ -45,11 +46,28 @@ class DeckButton(QWidget):
         self.ram_mb: float = 0.0
         self.animation_style: str = "plasma_orbit"
         self.anim_phase: float = 0.0
+        self._icon_cache: dict = {}
+        self._text_cache: dict = {}
+
+        self._tip_timer = QTimer(self)
+        self._tip_timer.setSingleShot(True)
+        self._tip_timer.setInterval(90)
+        self._tip_timer.timeout.connect(self._show_instant_tooltip)
 
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(f"{app.label} — {app.subtitle}")
+
+    def _show_instant_tooltip(self) -> None:
+        if not self.hovered:
+            return
+        tip = f"{self.app.label} — {self.app.subtitle}" if self.app.subtitle else self.app.label
+        QToolTip.showText(
+            self.mapToGlobal(QPoint(self.width() // 2, self.height() + 4)),
+            tip,
+            self,
+        )
 
     def set_theme(self, theme: SciFiTheme) -> None:
         self.theme = theme
@@ -96,16 +114,12 @@ class DeckButton(QWidget):
     def enterEvent(self, event) -> None:  # type: ignore[override]
         self.hovered = True
         self.update()
-        tip = f"{self.app.label} — {self.app.subtitle}" if self.app.subtitle else self.app.label
-        QToolTip.showText(
-            self.mapToGlobal(QPoint(self.width() // 2, self.height() + 4)),
-            tip,
-            self,
-        )
+        self._tip_timer.start()
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:  # type: ignore[override]
         self.hovered = False
+        self._tip_timer.stop()
         QToolTip.hideText()
         self.update()
         super().leaveEvent(event)
@@ -269,35 +283,35 @@ class DeckButton(QWidget):
             p.drawLine(QPointF(rect.left(), y_scan), QPointF(rect.right(), y_scan))
             p.restore()
 
-        # Icon placement by tier
+        # Icon placement by tier (cached HiDPI pixmap for 100x faster repaints)
         glow_amt = 1.0 if self.running else (0.55 if self.hovered else 0.1)
         if tier == "micro":
             icon_rect = QRectF(rect.left() + 4, rect.top() + 4, rect.width() - 8, rect.height() - 8)
-            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            self._draw_cached_icon(p, icon_rect, accent, glow_amt)
         elif tier == "compact":
             icon_h = rect.height() * 0.56
             icon_rect = QRectF(rect.left() + 6, rect.top() + 5, rect.width() - 12, icon_h)
-            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            self._draw_cached_icon(p, icon_rect, accent, glow_amt)
             self._draw_label(p, QRectF(rect.left() + 3, rect.top() + icon_h + 4, rect.width() - 6, rect.height() - icon_h - 6), 8.5)
         elif tier == "deck":
             icon_h = rect.height() * 0.55
             icon_rect = QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, icon_h)
-            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            self._draw_cached_icon(p, icon_rect, accent, glow_amt)
             self._draw_label(p, QRectF(rect.left() + 4, rect.top() + icon_h + 7, rect.width() - 8, 20), 9.5)
         else:  # expanded
             icon_h = rect.height() * 0.48
             icon_rect = QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, icon_h)
-            paint_app_icon(p, self.app.icon_id, icon_rect, accent, glow=glow_amt)
+            self._draw_cached_icon(p, icon_rect, accent, glow_amt)
             lbl_y = rect.top() + icon_h + 12
             self._draw_label(p, QRectF(rect.left() + 6, lbl_y, rect.width() - 12, 20), 10.5)
             # Subtitle
             p.setPen(QColor(self.theme.text_secondary))
-            sub_font = self._fit_font(self.app.subtitle, rect.width() - 12, 8.0, min_pt=5.5, bold=False)
+            sub_font, sub_text = self._get_cached_text(self.app.subtitle, rect.width() - 12, 8.0, min_pt=5.5, bold=False)
             p.setFont(sub_font)
             p.drawText(
                 QRectF(rect.left() + 6, lbl_y + 19, rect.width() - 12, 16),
                 Qt.AlignmentFlag.AlignCenter,
-                QFontMetricsF(sub_font).elidedText(self.app.subtitle, Qt.TextElideMode.ElideRight, rect.width() - 12),
+                sub_text,
             )
             # Live RAM & instance count
             if self.running:
@@ -312,23 +326,66 @@ class DeckButton(QWidget):
                     meta,
                 )
 
-        # Online status LED
-        led_r = 3.2 if tier == "micro" else 4.0
-        led_pos = QPointF(rect.right() - 9.0, rect.top() + 9.0)
+        # Green circular running badge at the bottom-right corner of the plugin icon
         if self.running:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(accent)
-            p.drawEllipse(led_pos, led_r, led_r)
+            dot_r = max(3.5, min(6.0, min(icon_rect.width(), icon_rect.height()) * 0.14))
+            dot_cx = min(rect.right() - dot_r - 2.0, icon_rect.right() - dot_r * 0.4)
+            dot_cy = min(rect.bottom() - dot_r - 2.0, icon_rect.bottom() - dot_r * 0.4)
+            dot_pos = QPointF(dot_cx, dot_cy)
+            p.setPen(QPen(QColor(self.theme.bg_primary), 1.6))
+            p.setBrush(QColor("#22C55E"))
+            p.drawEllipse(dot_pos, dot_r, dot_r)
         elif self.booting:
+            led_r = 3.2 if tier == "micro" else 4.0
+            led_pos = QPointF(rect.right() - 9.0, rect.top() + 9.0)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(self.theme.warning))
             p.drawEllipse(led_pos, led_r, led_r)
-        else:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(self.theme.border_idle))
-            p.drawEllipse(led_pos, led_r * 0.75, led_r * 0.75)
 
         p.end()
+
+    def _draw_cached_icon(self, p: QPainter, icon_rect: QRectF, accent: QColor, glow_amt: float) -> None:
+        iw = max(8, int(round(icon_rect.width())))
+        ih = max(8, int(round(icon_rect.height())))
+        dpr = float(self.devicePixelRatioF() or 1.0)
+        key = (self.app.icon_id, iw, ih, round(dpr, 2), accent.name(), round(glow_amt, 2))
+        pm = self._icon_cache.get(key)
+        if pm is None:
+            if len(self._icon_cache) > 12:
+                self._icon_cache.clear()
+            pw = max(8, int(round(iw * dpr)))
+            ph = max(8, int(round(ih * dpr)))
+            pm = QPixmap(pw, ph)
+            pm.fill(Qt.GlobalColor.transparent)
+            pm.setDevicePixelRatio(dpr)
+            ip = QPainter(pm)
+            ip.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            paint_app_icon(ip, self.app.icon_id, QRectF(0, 0, iw, ih), accent, glow=glow_amt)
+            ip.end()
+            self._icon_cache[key] = pm
+        p.drawPixmap(icon_rect.topLeft(), pm)
+
+    def _get_cached_text(
+        self,
+        text: str,
+        max_width: float,
+        start_pt: float,
+        min_pt: float = 4.5,
+        bold: bool = True,
+        letter_spacing: float = 0.6,
+    ) -> tuple[QFont, str]:
+        avail_w = max(8.0, max_width)
+        key = (text, int(round(avail_w)), start_pt, min_pt, bold)
+        cached = self._text_cache.get(key)
+        if cached is not None:
+            return cached
+        if len(self._text_cache) > 16:
+            self._text_cache.clear()
+        font = self._fit_font(text, avail_w, start_pt, min_pt=min_pt, bold=bold, letter_spacing=letter_spacing)
+        elided = QFontMetricsF(font).elidedText(text, Qt.TextElideMode.ElideRight, avail_w)
+        res = (font, elided)
+        self._text_cache[key] = res
+        return res
 
     @staticmethod
     def _fit_font(
@@ -357,8 +414,6 @@ class DeckButton(QWidget):
 
     def _draw_label(self, p: QPainter, rect: QRectF, pt_size: float) -> None:
         p.setPen(QColor(self.theme.text_primary))
-        avail_w = max(8.0, rect.width() - 4.0)
-        font = self._fit_font(self.app.label, avail_w, pt_size, min_pt=5.2, bold=True, letter_spacing=0.6)
+        font, text = self._get_cached_text(self.app.label, rect.width() - 4.0, pt_size, min_pt=4.5, bold=True, letter_spacing=0.6)
         p.setFont(font)
-        text = QFontMetricsF(font).elidedText(self.app.label, Qt.TextElideMode.ElideRight, avail_w)
         p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)

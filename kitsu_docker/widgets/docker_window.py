@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import threading
 from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
@@ -65,6 +66,8 @@ class DockerWindow(QWidget):
         self._last_dpr: float = 1.0
         self._screen_signal_connected: bool = False
         self._is_snapping: bool = False
+        self._cached_bg_size: tuple[int, int] = (0, 0)
+        self._cached_bg_path: Optional[QPainterPath] = None
 
         self._apply_window_flags()
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -297,10 +300,15 @@ class DockerWindow(QWidget):
 
     def _update_header_visibility(self) -> None:
         collapse = self.height() < 95 or self.width() < 220
-        self.header_bar.setVisible(not collapse)
-        self.lbl_brand.setVisible(self.width() >= 360)
+        show_hdr = not collapse
+        if self.header_bar.isVisible() != show_hdr:
+            self.header_bar.setVisible(show_hdr)
+        show_brand = self.width() >= 360
+        if self.lbl_brand.isVisible() != show_brand:
+            self.lbl_brand.setVisible(show_brand)
         show_tel = self.config.show_telemetry and self.width() >= 520
-        self.lbl_telemetry.setVisible(show_tel)
+        if self.lbl_telemetry.isVisible() != show_tel:
+            self.lbl_telemetry.setVisible(show_tel)
 
     def _sync_animation_clock(self) -> None:
         needs = any(btn.needs_animation() for btn in self.grid.buttons.values())
@@ -354,18 +362,26 @@ class DockerWindow(QWidget):
             self._sync_animation_clock()
             QTimer.singleShot(3500, lambda b=btn: b.set_booting(False))
 
-        def macro_cb(target_id: str, delay_ms: int) -> None:
-            QTimer.singleShot(delay_ms, lambda tid=target_id: self._launch_by_id(tid))
+        if app.kind == "macro":
+            acc_delay = 0
+            for step in app.macro_steps:
+                acc_delay += int(step.get("delay_ms", 0))
+                tid = str(step.get("app_id", ""))
+                if tid:
+                    QTimer.singleShot(acc_delay, lambda t=tid: self._launch_by_id(t))
+            return
 
-        res = self.launcher.launch_app(
-            app,
-            running_pids=pids,
-            force_new=force_new,
-            extra_args=extra_args,
-            macro_dispatch_cb=macro_cb,
-        )
-        if res.ok and self.config.summon_auto_hide and res.tier != "macro":
-            self.hide()
+        def _worker() -> None:
+            res = self.launcher.launch_app(
+                app,
+                running_pids=pids,
+                force_new=force_new,
+                extra_args=extra_args,
+            )
+            if res.ok and self.config.summon_auto_hide and res.tier != "macro":
+                QTimer.singleShot(0, self.hide)
+
+        threading.Thread(target=_worker, daemon=True, name=f"Launch-{app_id}").start()
 
     def _on_files_dropped(self, app_id: str, paths: List[str]) -> None:
         app = self.config.get_app(app_id)
@@ -377,7 +393,11 @@ class DockerWindow(QWidget):
             btn.set_booting(True)
             self._sync_animation_clock()
             QTimer.singleShot(3000, lambda b=btn: b.set_booting(False))
-        self.launcher.handle_drop(app, paths, running_pids=pids)
+        threading.Thread(
+            target=lambda: self.launcher.handle_drop(app, paths, running_pids=pids),
+            daemon=True,
+            name=f"Drop-{app_id}",
+        ).start()
 
     def _stop_by_id(self, app_id: str) -> None:
         pids = list(self._runtime_status.get(app_id, {}).get("pids", []))
@@ -834,19 +854,23 @@ class DockerWindow(QWidget):
     def paintEvent(self, event) -> None:  # type: ignore[override]
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(1.5, 1.5, self.width() - 3.0, self.height() - 3.0)
+        w, h = self.width(), self.height()
         chamfer = 12.0
-        path = QPainterPath()
-        x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
-        path.moveTo(x0 + chamfer, y0)
-        path.lineTo(x1 - chamfer, y0)
-        path.lineTo(x1, y0 + chamfer)
-        path.lineTo(x1, y1 - chamfer)
-        path.lineTo(x1 - chamfer, y1)
-        path.lineTo(x0 + chamfer, y1)
-        path.lineTo(x0, y1 - chamfer)
-        path.lineTo(x0, y0 + chamfer)
-        path.closeSubpath()
+        x0, y0, x1, y1 = 1.5, 1.5, w - 1.5, h - 1.5
+        if self._cached_bg_path is None or self._cached_bg_size != (w, h):
+            path = QPainterPath()
+            path.moveTo(x0 + chamfer, y0)
+            path.lineTo(x1 - chamfer, y0)
+            path.lineTo(x1, y0 + chamfer)
+            path.lineTo(x1, y1 - chamfer)
+            path.lineTo(x1 - chamfer, y1)
+            path.lineTo(x0 + chamfer, y1)
+            path.lineTo(x0, y1 - chamfer)
+            path.lineTo(x0, y0 + chamfer)
+            path.closeSubpath()
+            self._cached_bg_path = path
+            self._cached_bg_size = (w, h)
+        path = self._cached_bg_path
 
         bg = QColor(self.theme.bg_primary)
         alpha = max(90, min(255, int(round(242 * self.config.opacity))))
