@@ -42,8 +42,9 @@ class LaunchResult:
 class HyperLaunchEngine:
     """Manages standby warm workers, IPC wakeups, direct spawns, drop routing, and macros."""
 
-    def __init__(self, config: DockConfig) -> None:
+    def __init__(self, config: DockConfig, kitsu_auth: Any = None) -> None:
         self.config = config
+        self.kitsu_auth = kitsu_auth
         self._warm_slot: Optional[WarmSlot] = None
         self._warm_lock = threading.Lock()
         self._shutting_down = False
@@ -234,6 +235,15 @@ class HyperLaunchEngine:
         env = os.environ.copy()
         for k, v in app.env_overrides.items():
             env[str(k)] = str(v)
+        if self.config.companion_enabled:
+            gw_host = "127.0.0.1" if self.config.companion_host in ("0.0.0.0", "") else self.config.companion_host
+            base = f"http://{gw_host}:{self.config.companion_port}"
+            env["KITSU_DOCKER_SESSION_URL"] = f"{base}/api/kitsu/session"
+            if self.kitsu_auth is not None and self.kitsu_auth.is_authenticated:
+                env["KITSU_DOCKER_GATEWAY"] = f"{base}/kitsu/api"
+                env["KITSU_DOCKER_SESSION_FILE"] = str(self.kitsu_auth.session_file)
+                if self.kitsu_auth.active_project_id:
+                    env["KITSU_DOCKER_PROJECT_ID"] = self.kitsu_auth.active_project_id
         return env
 
     def _try_warm_dispatch(self, script: str, cwd: str, args: List[str], env: Dict[str, str]) -> Optional[int]:
@@ -292,8 +302,11 @@ class HyperLaunchEngine:
                 host = info.get("host", "127.0.0.1")
                 port = int(info.get("port", 0))
                 if port:
+                    msg: Dict[str, Any] = {"action": "show"}
+                    if info.get("token"):
+                        msg["token"] = info["token"]
                     with socket.create_connection((host, port), timeout=0.25) as sock:
-                        sock.sendall((json.dumps({"action": "show"}) + "\n").encode("utf-8"))
+                        sock.sendall((json.dumps(msg) + "\n").encode("utf-8"))
                     return True
             elif app.ipc_kind == "tcp_wake" and app.ipc_port:
                 with socket.create_connection((app.ipc_host or "127.0.0.1", int(app.ipc_port)), timeout=0.25) as sock:

@@ -294,7 +294,7 @@ class TestKitsuDocker(unittest.TestCase):
         self.assertFalse(win.lbl_brand.isHidden())
         self.assertTrue(win.lbl_telemetry.isHidden())
 
-        win.resize(620, 180)
+        win.resize(680, 180)
         _APP.processEvents()
         self.assertFalse(win.lbl_telemetry.isHidden())
 

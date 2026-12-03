@@ -10,6 +10,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, S
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QScreen
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -22,11 +23,15 @@ from PySide6.QtWidgets import (
 from kitsu_docker.companion_server import CompanionAPIServer
 from kitsu_docker.config import DockConfig, save_config
 from kitsu_docker.icons import create_tray_icon
+from kitsu_docker.kitsu_auth import KitsuAuthManager
+from kitsu_docker.kitsu_gateway import KitsuEdgeGateway
+from kitsu_docker.kitsu_sync import KitsuSyncEngine
 from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.platform_bridge import GlobalHotkeyListener, open_path_in_os
 from kitsu_docker.themes import THEMES, get_theme
 from kitsu_docker.widgets.info_dialog import InfoDialog
+from kitsu_docker.widgets.kitsu_login_dialog import KitsuLoginDialog
 from kitsu_docker.widgets.responsive_grid import ResponsiveDeckGrid
 from kitsu_docker.widgets.settings_dialog import SettingsDialog
 
@@ -42,6 +47,7 @@ class DockerWindow(QWidget):
     _sig_api_launch = Signal(str, bool, list)
     _sig_api_stop = Signal(str)
     _sig_api_page = Signal(str)
+    _sig_kitsu_synced = Signal(dict)
 
     def __init__(
         self,
@@ -97,6 +103,29 @@ class DockerWindow(QWidget):
         self.page_bar_layout = QHBoxLayout()
         self.page_bar_layout.setSpacing(4)
         h_lay.addLayout(self.page_bar_layout)
+
+        # Kitsu SSO & Active Project controls
+        self.btn_kitsu_sso = QPushButton("● Kitsu", self.header_bar)
+        self.btn_kitsu_sso.setFixedHeight(20)
+        self.btn_kitsu_sso.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_kitsu_sso.setToolTip("Kitsu SSO Login / Account")
+        self.btn_kitsu_sso.clicked.connect(self.open_kitsu_login)
+        h_lay.addWidget(self.btn_kitsu_sso)
+
+        self.cmb_kitsu_project = QComboBox(self.header_bar)
+        self.cmb_kitsu_project.setFixedHeight(20)
+        self.cmb_kitsu_project.setMaximumWidth(145)
+        self.cmb_kitsu_project.setToolTip("Active Kitsu Project (Pre-Warmed)")
+        self.cmb_kitsu_project.currentIndexChanged.connect(self._on_kitsu_project_changed)
+        h_lay.addWidget(self.cmb_kitsu_project)
+
+        self.btn_kitsu_sync = QPushButton("↻", self.header_bar)
+        self.btn_kitsu_sync.setFixedSize(22, 20)
+        self.btn_kitsu_sync.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_kitsu_sync.setToolTip("Force Sync Kitsu Edge Cache")
+        self.btn_kitsu_sync.clicked.connect(lambda: self._trigger_kitsu_warm(force=True))
+        h_lay.addWidget(self.btn_kitsu_sync)
+
         h_lay.addStretch(1)
 
         self.lbl_telemetry = QLabel("CPU --% • RAM --%", self.header_bar)
@@ -157,8 +186,13 @@ class DockerWindow(QWidget):
         self._save_geom_timer.setInterval(400)
         self._save_geom_timer.timeout.connect(self._persist_geometry_now)
 
+        # Kitsu SSO, Edge Gateway & Pre-Warmer
+        self.kitsu_auth = KitsuAuthManager()
+        self.kitsu_gateway = KitsuEdgeGateway(self.kitsu_auth)
+        self.kitsu_sync = KitsuSyncEngine(self.kitsu_auth, self.kitsu_gateway)
+
         # Engine, Monitor, Hotkey, Companion API, Tray
-        self.launcher = HyperLaunchEngine(self.config)
+        self.launcher = HyperLaunchEngine(self.config, kitsu_auth=self.kitsu_auth)
         self.monitor: Optional[DockMonitorThread] = None
         self.hotkey_listener: Optional[GlobalHotkeyListener] = None
         self.companion_server: Optional[CompanionAPIServer] = None
@@ -168,9 +202,11 @@ class DockerWindow(QWidget):
         self._sig_api_launch.connect(lambda aid, fn, args: self._launch_by_id(aid, force_new=fn, extra_args=args))
         self._sig_api_stop.connect(self._stop_by_id)
         self._sig_api_page.connect(self._switch_page_by_key)
+        self._sig_kitsu_synced.connect(self._on_kitsu_synced)
 
         self._rebuild_page_buttons()
         self._load_active_page()
+        self._update_kitsu_ui_state()
         self._apply_theme_styles()
         self._update_header_visibility()
 
@@ -230,8 +266,14 @@ class DockerWindow(QWidget):
                 on_launch=self._api_launch_handler,
                 on_stop=self._api_stop_handler,
                 on_page=self._api_page_handler,
+                kitsu_auth=self.kitsu_auth,
+                kitsu_gateway=self.kitsu_gateway,
+                kitsu_sync=self.kitsu_sync,
             )
             self.companion_server.start()
+
+        if self.kitsu_auth.url:
+            self._trigger_kitsu_warm(force=False)
 
     def _apply_theme_styles(self) -> None:
         t = self.theme
@@ -245,6 +287,13 @@ class DockerWindow(QWidget):
         self.btn_info.setStyleSheet(btn_css)
         self.btn_settings.setStyleSheet(btn_css)
         self.btn_min.setStyleSheet(btn_css)
+        self.btn_kitsu_sync.setStyleSheet(btn_css)
+        self.cmb_kitsu_project.setStyleSheet(
+            f"QComboBox {{ background: {t.bg_button_idle}; color: {t.text_primary}; "
+            f"border: 1px solid {t.border_idle}; border-radius: 4px; padding: 0 6px; font-size: 10px; }}"
+            f"QComboBox::drop-down {{ border: none; width: 14px; }}"
+        )
+        self._update_kitsu_ui_state()
         self._style_page_buttons()
 
     def _rebuild_page_buttons(self) -> None:
@@ -306,7 +355,15 @@ class DockerWindow(QWidget):
         show_brand = self.width() >= 360
         if self.lbl_brand.isVisible() != show_brand:
             self.lbl_brand.setVisible(show_brand)
-        show_tel = self.config.show_telemetry and self.width() >= 520
+        show_sso = self.width() >= 300
+        if self.btn_kitsu_sso.isVisible() != show_sso:
+            self.btn_kitsu_sso.setVisible(show_sso)
+        show_proj = self.kitsu_auth.is_authenticated and self.width() >= 470
+        if self.cmb_kitsu_project.isVisible() != show_proj:
+            self.cmb_kitsu_project.setVisible(show_proj)
+        if self.btn_kitsu_sync.isVisible() != show_proj:
+            self.btn_kitsu_sync.setVisible(show_proj)
+        show_tel = self.config.show_telemetry and self.width() >= 640
         if self.lbl_telemetry.isVisible() != show_tel:
             self.lbl_telemetry.setVisible(show_tel)
 
@@ -509,6 +566,77 @@ class DockerWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def open_kitsu_login(self) -> None:
+        dlg = KitsuLoginDialog(self.kitsu_auth, self.config.theme, self)
+        dlg.exec()
+        if dlg.logged_out:
+            self.kitsu_gateway.clear_all_cache()
+            self.kitsu_sync.projects = []
+        self._update_kitsu_ui_state()
+        self._update_header_visibility()
+        if self.kitsu_auth.is_authenticated:
+            self._trigger_kitsu_warm(force=False)
+
+    def _trigger_kitsu_warm(self, force: bool = False) -> None:
+        if not self.kitsu_auth.url:
+            return
+        self.btn_kitsu_sync.setEnabled(False)
+        self.kitsu_sync.warm_async(
+            project_id=self.kitsu_auth.active_project_id,
+            force=force,
+            on_done=lambda summary: self._sig_kitsu_synced.emit(summary),
+        )
+
+    def _on_kitsu_synced(self, summary: dict) -> None:
+        self.btn_kitsu_sync.setEnabled(True)
+        self._update_kitsu_ui_state()
+        self._update_header_visibility()
+
+    def _on_kitsu_project_changed(self, idx: int) -> None:
+        if idx < 0:
+            return
+        pid = str(self.cmb_kitsu_project.itemData(idx) or "")
+        pname = self.cmb_kitsu_project.itemText(idx)
+        if pid and pid != self.kitsu_auth.active_project_id:
+            self.kitsu_auth.set_active_project(pid, pname)
+            self._trigger_kitsu_warm(force=False)
+
+    def _update_kitsu_ui_state(self) -> None:
+        t = self.theme
+        if self.kitsu_auth.is_authenticated:
+            uname = self.kitsu_auth.user.get("full_name") or self.kitsu_auth.email or "Connected"
+            short = uname.split()[0][:12]
+            self.btn_kitsu_sso.setText(f"● {short}")
+            self.btn_kitsu_sso.setStyleSheet(
+                f"QPushButton {{ background: {t.bg_button_idle}; color: #22C55E; "
+                f"border: 1px solid #22C55E; border-radius: 4px; padding: 0 7px; font-size: 10px; font-weight: bold; }}"
+            )
+            self.cmb_kitsu_project.blockSignals(True)
+            self.cmb_kitsu_project.clear()
+            projects = self.kitsu_sync.projects
+            sel = -1
+            for i, p in enumerate(projects):
+                pid = str(p.get("id") or "")
+                pname = str(p.get("name") or pid)
+                self.cmb_kitsu_project.addItem(pname, pid)
+                if pid == self.kitsu_auth.active_project_id:
+                    sel = i
+            if sel >= 0:
+                self.cmb_kitsu_project.setCurrentIndex(sel)
+            elif self.kitsu_auth.active_project_name and self.cmb_kitsu_project.count() == 0:
+                self.cmb_kitsu_project.addItem(self.kitsu_auth.active_project_name, self.kitsu_auth.active_project_id)
+            self.cmb_kitsu_project.blockSignals(False)
+        else:
+            self.btn_kitsu_sso.setText("● Kitsu")
+            self.btn_kitsu_sso.setStyleSheet(
+                f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_muted}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 4px; padding: 0 7px; font-size: 10px; }}"
+                f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; }}"
+            )
+            self.cmb_kitsu_project.blockSignals(True)
+            self.cmb_kitsu_project.clear()
+            self.cmb_kitsu_project.blockSignals(False)
 
     def open_info(self) -> None:
         dlg = InfoDialog(self.config.theme, self)
@@ -901,6 +1029,7 @@ class DockerWindow(QWidget):
             self.companion_server.stop()
             self.companion_server = None
         self.launcher.shutdown()
+        self.kitsu_gateway.close()
         if self.tray_icon:
             self.tray_icon.hide()
 

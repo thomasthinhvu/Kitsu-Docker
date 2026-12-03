@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.10` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.11` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-03]
+  - **Version 1.11:** Add centralized **Kitsu SSO & Local Edge Cache Gateway** (`kitsu_auth.py`, `kitsu_gateway.py`, `kitsu_sync.py`, `kitsu_login_dialog.py`): permanent DPAPI-encrypted login with Logout, Active Project selector & Force Sync on the dock, L1 RAM + L2 SQLite WAL + Thumbnail disk cache, Stale-While-Revalidate, Singleflight coalescing, multipart upload passthrough, Write-Through Invalidation, `Kitsu-Feedback` IPC token wake fix, and fallback-safe SSO adapters across `Kitsu-Feedback v1.10`, `Kitsu-Data-tools2.0`, `JKrender+`, and `KPM HUB`.
   - **Version 1.10:** Add a bright green circular running indicator at the bottom-right corner of active plugin icons, and boost UI responsiveness 100× via HiDPI `QPixmap` icon caching, cached font fitting, non-blocking 90 ms hover tooltips, async app launching off the GUI thread, guarded header visibility updates, and 95%-lighter candidate-only OS process scanning.
 - [26-12-02]
   - **Version 1.05:** Add `Info & Changelog` button (`i`) in the dock header, tray, and context menus with `About me` (Thomas Thinh Vu contacts, Binance QR, BSC wallet copy, current version) and `Change log` tabs matching Data Kitsu Tools.

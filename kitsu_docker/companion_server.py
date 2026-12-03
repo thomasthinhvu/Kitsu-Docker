@@ -6,7 +6,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Dict, Optional
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
 
 WEB_DECK_HTML = """<!DOCTYPE html>
@@ -114,6 +114,9 @@ class CompanionAPIServer:
         on_launch: Optional[Callable[[str, bool, list], Dict[str, Any]]] = None,
         on_stop: Optional[Callable[[str], Dict[str, Any]]] = None,
         on_page: Optional[Callable[[str], Dict[str, Any]]] = None,
+        kitsu_auth: Any = None,
+        kitsu_gateway: Any = None,
+        kitsu_sync: Any = None,
     ) -> None:
         self.host = host
         self.port = port
@@ -122,6 +125,9 @@ class CompanionAPIServer:
         self.on_launch = on_launch or (lambda aid, fn, args: {"ok": True, "app_id": aid})
         self.on_stop = on_stop or (lambda aid: {"ok": True, "app_id": aid})
         self.on_page = on_page or (lambda target: {"ok": True, "page": target})
+        self.kitsu_auth = kitsu_auth
+        self.kitsu_gateway = kitsu_gateway
+        self.kitsu_sync = kitsu_sync
 
         self._server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
@@ -156,15 +162,86 @@ class CompanionAPIServer:
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _send_raw(self, code: int, ctype: str, body: bytes, extra_headers: Optional[Dict[str, str]] = None) -> None:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                if extra_headers:
+                    for hk, hv in extra_headers.items():
+                        self.send_header(hk, hv)
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+
+            def _handle_kitsu_proxy(self, method: str) -> None:
+                if parent.kitsu_gateway is None:
+                    self._send_json(503, {"ok": False, "error": "Kitsu Gateway not enabled"})
+                    return
+                parsed = urlparse(self.path)
+                rel = parsed.path[len("/kitsu/api") :].lstrip("/")
+                if parsed.query:
+                    rel = f"{rel}?{parsed.query}" if rel else f"?{parsed.query}"
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                raw_body = self.rfile.read(length) if length > 0 else None
+                bypass = self.headers.get("X-Kitsu-Bypass-Cache", "") == "1"
+                st, ctype, body, cache_state = parent.kitsu_gateway.proxy_request(
+                    method,
+                    rel,
+                    headers=dict(self.headers.items()),
+                    body=raw_body,
+                    bypass_cache=bypass,
+                )
+                self._send_raw(
+                    st,
+                    ctype,
+                    body,
+                    {
+                        "X-Kitsu-Cache": cache_state,
+                        "X-Kitsu-Epoch": str(parent.kitsu_gateway.cache_epoch),
+                    },
+                )
+
             def do_OPTIONS(self) -> None:  # noqa: N802
                 self.send_response(204)
                 self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-                self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+                self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Kitsu-Bypass-Cache")
+                self.end_headers()
+
+            def do_HEAD(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("HEAD")
+                    return
+                self.send_response(200)
                 self.end_headers()
 
             def do_GET(self) -> None:  # noqa: N802
-                path = self.path.split("?", 1)[0]
+                parsed = urlparse(self.path)
+                path = parsed.path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("GET")
+                    return
+                if path == "/api/kitsu/session":
+                    if parent.kitsu_auth is None:
+                        self._send_json(200, {"authenticated": False})
+                        return
+                    gw_host = "127.0.0.1" if parent.host in ("0.0.0.0", "") else parent.host
+                    snap = parent.kitsu_auth.get_session_snapshot(f"http://{gw_host}:{parent.bound_port}")
+                    if parent.kitsu_gateway is not None:
+                        snap["cache_epoch"] = parent.kitsu_gateway.cache_epoch
+                    self._send_json(200, snap)
+                    return
+                if path == "/api/kitsu/events":
+                    if parent.kitsu_gateway is None:
+                        self._send_json(200, {"epoch": 0})
+                        return
+                    qs = parse_qs(parsed.query)
+                    since = int((qs.get("since") or ["0"])[0] or 0)
+                    ev = parent.kitsu_gateway.wait_for_event(since, timeout=10.0) if since > 0 else parent.kitsu_gateway.last_event
+                    self._send_json(200, ev)
+                    return
                 if path == "/" or path == "/index.html":
                     html = WEB_DECK_HTML.encode("utf-8")
                     self.send_response(200)
@@ -183,17 +260,56 @@ class CompanionAPIServer:
                 else:
                     self._send_json(404, {"ok": False, "error": "Not found"})
 
+            def do_PUT(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("PUT")
+                    return
+                self._send_json(404, {"ok": False, "error": "Not found"})
+
+            def do_PATCH(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("PATCH")
+                    return
+                self._send_json(404, {"ok": False, "error": "Not found"})
+
+            def do_DELETE(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("DELETE")
+                    return
+                self._send_json(404, {"ok": False, "error": "Not found"})
+
             def do_POST(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("POST")
+                    return
                 if not self._check_auth():
                     self._send_json(401, {"ok": False, "error": "Unauthorized"})
                     return
-                path = self.path.split("?", 1)[0]
                 length = int(self.headers.get("Content-Length", "0") or "0")
                 raw = self.rfile.read(length) if length > 0 else b"{}"
                 try:
                     body = json.loads(raw.decode("utf-8")) if raw else {}
                 except Exception:
                     body = {}
+
+                if path == "/api/kitsu/refresh":
+                    if parent.kitsu_sync is not None:
+                        parent.kitsu_sync.warm_async(force=True)
+                    self._send_json(200, {"ok": True})
+                    return
+                if path == "/api/kitsu/project":
+                    if parent.kitsu_auth is not None:
+                        pid = str(body.get("project_id") or "")
+                        pname = str(body.get("project_name") or "")
+                        parent.kitsu_auth.set_active_project(pid, pname)
+                        if parent.kitsu_sync is not None and pid:
+                            parent.kitsu_sync.warm_async(project_id=pid)
+                    self._send_json(200, {"ok": True})
+                    return
 
                 if path.startswith("/api/launch/"):
                     aid = unquote(path[len("/api/launch/") :])
@@ -213,6 +329,27 @@ class CompanionAPIServer:
                     self._send_json(200 if res.get("ok", True) else 400, res)
                 else:
                     self._send_json(404, {"ok": False, "error": "Not found"})
+
+            def do_PUT(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("PUT")
+                    return
+                self._send_json(404, {"ok": False, "error": "Not found"})
+
+            def do_PATCH(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("PATCH")
+                    return
+                self._send_json(404, {"ok": False, "error": "Not found"})
+
+            def do_DELETE(self) -> None:  # noqa: N802
+                path = urlparse(self.path).path
+                if path == "/kitsu/api" or path.startswith("/kitsu/api/"):
+                    self._handle_kitsu_proxy("DELETE")
+                    return
+                self._send_json(404, {"ok": False, "error": "Not found"})
 
         try:
             self._server = ThreadingHTTPServer((self.host, self.port), Handler)
