@@ -105,7 +105,7 @@ class DockerWindow(QWidget):
         h_lay.addLayout(self.page_bar_layout)
 
         # Kitsu SSO & Active Project controls
-        self.btn_kitsu_sso = QPushButton("● Kitsu", self.header_bar)
+        self.btn_kitsu_sso = QPushButton("Login Kitsu", self.header_bar)
         self.btn_kitsu_sso.setFixedHeight(20)
         self.btn_kitsu_sso.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_kitsu_sso.setToolTip("Kitsu SSO Login / Account")
@@ -230,6 +230,8 @@ class DockerWindow(QWidget):
         act_show.triggered.connect(self.summon_dock)
         act_fit = menu.addAction("Fit / Center on Current Screen")
         act_fit.triggered.connect(self.fit_to_current_screen)
+        act_kitsu = menu.addAction("Kitsu SSO Login / Account...")
+        act_kitsu.triggered.connect(self.open_kitsu_login)
         act_info = menu.addAction("Info & Changelog...")
         act_info.triggered.connect(self.open_info)
         act_settings = menu.addAction("Settings...")
@@ -352,12 +354,11 @@ class DockerWindow(QWidget):
         show_hdr = not collapse
         if self.header_bar.isVisible() != show_hdr:
             self.header_bar.setVisible(show_hdr)
-        show_brand = self.width() >= 360
+        show_brand = self.width() >= 480
         if self.lbl_brand.isVisible() != show_brand:
             self.lbl_brand.setVisible(show_brand)
-        show_sso = self.width() >= 300
-        if self.btn_kitsu_sso.isVisible() != show_sso:
-            self.btn_kitsu_sso.setVisible(show_sso)
+        if self.btn_kitsu_sso.isVisible() != show_hdr:
+            self.btn_kitsu_sso.setVisible(show_hdr)
         show_proj = self.kitsu_auth.is_authenticated and self.width() >= 470
         if self.cmb_kitsu_project.isVisible() != show_proj:
             self.cmb_kitsu_project.setVisible(show_proj)
@@ -522,6 +523,14 @@ class DockerWindow(QWidget):
             a.triggered.connect(lambda _c=False, k=key: self._set_theme(k))
 
         menu.addSeparator()
+        act_kitsu = menu.addAction("Kitsu SSO Login / Account...")
+        act_kitsu.triggered.connect(self.open_kitsu_login)
+        if self.kitsu_auth.is_authenticated:
+            act_sync = menu.addAction("Force Sync Kitsu Cache")
+            act_sync.triggered.connect(lambda: self._trigger_kitsu_warm(force=True))
+            act_logout = menu.addAction("Logout Kitsu")
+            act_logout.triggered.connect(self._logout_kitsu)
+        menu.addSeparator()
         act_fit = menu.addAction("Fit / Center on Current Screen")
         act_fit.triggered.connect(self.fit_to_current_screen)
         act_info = menu.addAction("Info & Changelog...")
@@ -628,15 +637,22 @@ class DockerWindow(QWidget):
                 self.cmb_kitsu_project.addItem(self.kitsu_auth.active_project_name, self.kitsu_auth.active_project_id)
             self.cmb_kitsu_project.blockSignals(False)
         else:
-            self.btn_kitsu_sso.setText("● Kitsu")
+            self.btn_kitsu_sso.setText("Login Kitsu")
             self.btn_kitsu_sso.setStyleSheet(
-                f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_muted}; "
-                f"border: 1px solid {t.border_idle}; border-radius: 4px; padding: 0 7px; font-size: 10px; }}"
-                f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; }}"
+                f"QPushButton {{ background: {t.bg_button_idle}; color: {t.accent_primary}; "
+                f"border: 1px solid {t.accent_primary}; border-radius: 4px; padding: 0 7px; font-size: 10px; font-weight: bold; }}"
+                f"QPushButton:hover {{ background: {t.bg_button_hover}; }}"
             )
             self.cmb_kitsu_project.blockSignals(True)
             self.cmb_kitsu_project.clear()
             self.cmb_kitsu_project.blockSignals(False)
+
+    def _logout_kitsu(self) -> None:
+        self.kitsu_auth.logout()
+        self.kitsu_gateway.clear_all_cache()
+        self.kitsu_sync.projects = []
+        self._update_kitsu_ui_state()
+        self._update_header_visibility()
 
     def open_info(self) -> None:
         dlg = InfoDialog(self.config.theme, self)

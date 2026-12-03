@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.11` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.12` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-03]
+  - **Version 1.12:** Hiển thị rõ nút `Login Kitsu` luôn trên thanh tiêu đề và thêm `Kitsu SSO Login / Account...`, `Force Sync Kitsu Cache`, `Logout Kitsu` vào cả menu chuột phải lẫn menu khay hệ thống; đồng thời sửa lỗi `NameError: kitsu_cfg` trong `Kitsu-Data-tools2.0/data_kitsu_tools.py` để nút `DATA SYNC` mở bình thường.
   - **Version 1.11:** Tích hợp **Kitsu SSO tập trung & Local Edge Cache Gateway** (`kitsu_auth.py`, `kitsu_gateway.py`, `kitsu_sync.py`, `kitsu_login_dialog.py`): lưu đăng nhập vĩnh viễn mã hóa DPAPI kèm nút Logout, chọn nhanh Active Project & Force Sync trên dock, cache 3 tầng (L1 RAM + L2 SQLite WAL + Thumbnail Disk Cache), Stale-While-Revalidate, Singleflight gộp request trùng, passthrough multipart upload, Write-Through Invalidation, sửa wake IPC kèm token cho `Kitsu-Feedback`, và nối adapter an toàn vào cả 4 plugin (`Kitsu-Feedback v1.10`, `Kitsu-Data-tools2.0`, `JKrender+`, `KPM HUB`).
   - **Version 1.10:** Thêm chấm tròn xanh lá ở góc dưới phải icon plugin khi đang chạy, đồng thời tăng tốc phản hồi UI gấp 100× nhờ cache `QPixmap` HiDPI cho icon, cache cỡ chữ, tooltip 90 ms không khựng khi lướt chuột, khởi chạy app bất đồng bộ ngoài luồng UI, tối ưu vẽ khung HUD và lọc quét tiến trình OS nhẹ hơn 95%.
 - [26-12-02]
