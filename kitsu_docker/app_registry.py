@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 DOCK_DIR = Path(__file__).resolve().parent.parent
 VIBE_CODE_ROOT = DOCK_DIR.parent
+PLUGINS_DIR = DOCK_DIR / "Plugins"
 
 
 @dataclass
@@ -38,6 +39,8 @@ class AppEntry:
     accepts_folders: bool = False
     macro_steps: List[Dict[str, Any]] = field(default_factory=list)
     secondary_actions: List[Dict[str, Any]] = field(default_factory=list)
+    icon_path: str = ""
+    plugin_source: str = ""  # "" | "plugins_dir"
     enabled: bool = True
     builtin: bool = False
 
@@ -61,12 +64,19 @@ def resolve_vibe_path(rel_path: str) -> str:
     return str((VIBE_CODE_ROOT / p).resolve())
 
 
+def _find_kpm_root() -> Path:
+    in_plugins = PLUGINS_DIR / "KITSU-PROJECT-manager" / "KPM 1.0"
+    if (in_plugins / "Python313").is_dir():
+        return in_plugins
+    return VIBE_CODE_ROOT / "KITSU-PROJECT-manager" / "KPM 1.0"
+
+
 def get_kpm_python_dir() -> Path:
-    return VIBE_CODE_ROOT / "KITSU-PROJECT-manager" / "KPM 1.0" / "Python313"
+    return _find_kpm_root() / "Python313"
 
 
 def get_kpm_python_libs() -> List[str]:
-    libs_root = VIBE_CODE_ROOT / "KITSU-PROJECT-manager" / "KPM 1.0" / "PythonLibs" / "Python3"
+    libs_root = _find_kpm_root() / "PythonLibs" / "Python3"
     return [
         str(libs_root / "PySide"),
         str(libs_root),

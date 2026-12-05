@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.14` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.20` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -39,6 +39,8 @@
 
 ## My Modification update
 
+- [26-12-05]
+  - **Version 1.20:** Add `Plugins/` drop-in auto-discovery engine (`plugin_loader.py` + `Plugins/README.txt`) with zero-config detection of `.bat`/`.sh`/`.py`/`.exe`/`.venv`, optional `plugin.json` manifest overrides, custom `icon.png`/`icon.ico` rendering in `DeckButton`, automatic merging into `KITSU CORE`, built-in override support for portable deployments, live `QFileSystemWatcher` hot-reload, `Open Plugins Folder` / `Rescan Plugins` menu actions, and unit tests (`test_plugin_loader.py`).
 - [26-12-03]
   - **Version 1.14:** Auto-upgrade stale background `KITSU DOCKER` instances when launching `KITSU_DOCKER.bat`/`.vbs` (version-aware single-instance IPC in `main.py`), and escape `&` in `Lock Position && Size` and `Info && Changelog...` menu labels.
   - **Version 1.13:** Fix `Data Kitsu Tools` SSO startup when `session.json` is absent, preserve real Kitsu web URL in `KPM HUB` `getRemoteUrl()`, isolate `KitsuEdgeGateway` cache keys per user with automatic 7-day / 200 MB pruning, add Live Cache Stats Tooltip on the dock Kitsu button, add 1-click `Check Health` in Settings -> Apps & Macros, add live Active Project sync to `Kitsu-Feedback`, and add E2E plugin SSO tests.

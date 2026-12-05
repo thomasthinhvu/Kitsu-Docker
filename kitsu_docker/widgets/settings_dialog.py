@@ -265,10 +265,13 @@ class SettingsDialog(QDialog):
         btn_del_app.clicked.connect(self._delete_selected_app)
         btn_health = QPushButton("Check Health")
         btn_health.clicked.connect(self._check_plugins_health)
+        btn_rescan = QPushButton("Rescan Plugins/")
+        btn_rescan.clicked.connect(self._rescan_plugins_folder)
         a_btns.addWidget(btn_add_app)
         a_btns.addWidget(btn_add_macro)
         a_btns.addWidget(btn_toggle_app)
         a_btns.addWidget(btn_del_app)
+        a_btns.addWidget(btn_rescan)
         a_btns.addWidget(btn_health)
         right.addLayout(a_btns)
 
@@ -509,6 +512,12 @@ class SettingsDialog(QDialog):
         self.config.apps = [a for a in self.config.apps if a.id != aid]
         for p in self.config.pages:
             p.app_ids = [x for x in p.app_ids if x != aid]
+        self._refresh_apps_list()
+
+    def _rescan_plugins_folder(self) -> None:
+        from kitsu_docker.plugin_loader import sync_plugins_into_config
+
+        sync_plugins_into_config(self.config)
         self._refresh_apps_list()
 
     def _check_plugins_health(self) -> None:

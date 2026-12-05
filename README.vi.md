@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.14` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.20` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -39,6 +39,8 @@
 
 ## My Modification update
 
+- [26-12-05]
+  - **Version 1.20:** Thêm hệ thống tự động nhận diện thư mục `Plugins/` (`plugin_loader.py` + `Plugins/README.txt`): chỉ cần copy app (như `DavinciToAE`, `Nuke Graph`...) vào `Plugins/` là tự nhận file chạy (`.bat`/`.sh`/`.py`/`.exe`/`.venv`), hỗ trợ `plugin.json` tùy biến, vẽ icon ảnh thật (`icon.png`/`icon.ico`), gộp thẳng vào trang `KITSU CORE`, tự override app built-in khi mang sang máy khác, tự động hot-reload bằng `QFileSystemWatcher`, thêm `Open Plugins Folder` / `Rescan Plugins` vào menu và bộ test (`test_plugin_loader.py`).
 - [26-12-03]
   - **Version 1.14:** Tự động tắt instance cũ chạy ngầm và khởi chạy bản mới khi mở `KITSU_DOCKER.bat`/`.vbs` (kiểm tra `version` trong IPC `main.py`), đồng thời hiển thị đúng dấu `&` trên menu `Lock Position & Size` và `Info & Changelog...`.
   - **Version 1.13:** Sửa lỗi `Data Kitsu Tools` bỏ qua SSO khi chưa có `session.json`, giữ đúng URL gốc cho `KPM HUB` `getRemoteUrl()`, tách cache key theo từng user kèm tự dọn cache quá hạn (7 ngày / 200 MB), thêm Tooltip thống kê Edge Cache trực tiếp trên nút Kitsu, thêm nút `Check Health` trong Settings -> Apps & Macros, đồng bộ đổi Active Project realtime sang `Kitsu-Feedback`, và bổ sung E2E test.

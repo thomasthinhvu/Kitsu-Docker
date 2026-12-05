@@ -6,7 +6,7 @@ import sys
 import threading
 from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QFileSystemWatcher, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QScreen
 from PySide6.QtWidgets import (
     QApplication,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from kitsu_docker.app_registry import PLUGINS_DIR
 from kitsu_docker.companion_server import CompanionAPIServer
 from kitsu_docker.config import DockConfig, save_config
 from kitsu_docker.icons import create_tray_icon
@@ -29,6 +30,7 @@ from kitsu_docker.kitsu_sync import KitsuSyncEngine
 from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.platform_bridge import GlobalHotkeyListener, open_path_in_os
+from kitsu_docker.plugin_loader import ensure_plugins_dir, sync_plugins_into_config
 from kitsu_docker.themes import THEMES, get_theme
 from kitsu_docker.widgets.info_dialog import InfoDialog
 from kitsu_docker.widgets.kitsu_login_dialog import KitsuLoginDialog
@@ -206,6 +208,13 @@ class DockerWindow(QWidget):
         self._sig_api_page.connect(self._switch_page_by_key)
         self._sig_kitsu_synced.connect(self._on_kitsu_synced)
 
+        sync_plugins_into_config(self.config)
+        self._plugins_rescan_timer = QTimer(self)
+        self._plugins_rescan_timer.setSingleShot(True)
+        self._plugins_rescan_timer.setInterval(400)
+        self._plugins_rescan_timer.timeout.connect(self.rescan_plugins)
+        self._plugins_watcher: Optional[QFileSystemWatcher] = None
+
         self._rebuild_page_buttons()
         self._load_active_page()
         self._update_kitsu_ui_state()
@@ -215,6 +224,7 @@ class DockerWindow(QWidget):
         if self._start_services:
             self._init_tray()
             self._start_background_services()
+            self._init_plugins_watcher()
 
     def _apply_window_flags(self) -> None:
         flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window
@@ -533,6 +543,11 @@ class DockerWindow(QWidget):
             act_logout = menu.addAction("Logout Kitsu")
             act_logout.triggered.connect(self._logout_kitsu)
         menu.addSeparator()
+        act_open_plugins = menu.addAction("Open Plugins Folder")
+        act_open_plugins.triggered.connect(lambda: open_path_in_os(str(ensure_plugins_dir())))
+        act_rescan_plugins = menu.addAction("Rescan Plugins")
+        act_rescan_plugins.triggered.connect(self.rescan_plugins)
+        menu.addSeparator()
         act_fit = menu.addAction("Fit / Center on Current Screen")
         act_fit.triggered.connect(self.fit_to_current_screen)
         act_info = menu.addAction("Info && Changelog...")
@@ -577,6 +592,21 @@ class DockerWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def _init_plugins_watcher(self) -> None:
+        pdir = str(ensure_plugins_dir())
+        self._plugins_watcher = QFileSystemWatcher([pdir], self)
+        self._plugins_watcher.directoryChanged.connect(lambda _path: self._plugins_rescan_timer.start())
+
+    def rescan_plugins(self) -> None:
+        if sync_plugins_into_config(self.config):
+            self._rebuild_page_buttons()
+            self._load_active_page()
+            if self._persist_config:
+                try:
+                    save_config(self.config)
+                except Exception:
+                    pass
 
     def open_kitsu_login(self) -> None:
         dlg = KitsuLoginDialog(self.kitsu_auth, self.config.theme, self)
@@ -1051,6 +1081,7 @@ class DockerWindow(QWidget):
         self._dpi_refresh_timer.stop()
         self._snap_timer.stop()
         self._save_geom_timer.stop()
+        self._plugins_rescan_timer.stop()
         if self.monitor:
             self.monitor.stop()
             self.monitor = None

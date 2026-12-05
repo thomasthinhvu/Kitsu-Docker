@@ -77,8 +77,9 @@ class DockConfig:
     companion_port: int = 47900
     companion_token: str = ""
 
-    # Enhancement #3: Multi-Page / Profiles
+    # Enhancement #3: Multi-Page / Profiles & Plugins folder
     active_page_index: int = 0
+    plugins_target_page: str = "kitsu_core"  # "kitsu_core" | "plugins"
     pages: List[DeckPage] = field(default_factory=list)
     apps: List[AppEntry] = field(default_factory=list)
 

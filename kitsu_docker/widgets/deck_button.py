@@ -348,7 +348,7 @@ class DeckButton(QWidget):
         iw = max(8, int(round(icon_rect.width())))
         ih = max(8, int(round(icon_rect.height())))
         dpr = float(self.devicePixelRatioF() or 1.0)
-        key = (self.app.icon_id, iw, ih, round(dpr, 2), accent.name(), round(glow_amt, 2))
+        key = (self.app.icon_id, self.app.icon_path, iw, ih, round(dpr, 2), accent.name(), round(glow_amt, 2))
         pm = self._icon_cache.get(key)
         if pm is None:
             if len(self._icon_cache) > 12:
@@ -358,10 +358,30 @@ class DeckButton(QWidget):
             pm = QPixmap(pw, ph)
             pm.fill(Qt.GlobalColor.transparent)
             pm.setDevicePixelRatio(dpr)
-            ip = QPainter(pm)
-            ip.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            paint_app_icon(ip, self.app.icon_id, QRectF(0, 0, iw, ih), accent, glow=glow_amt)
-            ip.end()
+
+            loaded_custom = False
+            if self.app.icon_path and Path(self.app.icon_path).is_file():
+                src_pm = QPixmap(self.app.icon_path)
+                if not src_pm.isNull():
+                    scaled = src_pm.scaled(
+                        pw,
+                        ph,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                    scaled.setDevicePixelRatio(dpr)
+                    ip = QPainter(pm)
+                    dx = (iw - scaled.width() / dpr) / 2.0
+                    dy = (ih - scaled.height() / dpr) / 2.0
+                    ip.drawPixmap(QPointF(dx, dy), scaled)
+                    ip.end()
+                    loaded_custom = True
+
+            if not loaded_custom:
+                ip = QPainter(pm)
+                ip.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                paint_app_icon(ip, self.app.icon_id, QRectF(0, 0, iw, ih), accent, glow=glow_amt)
+                ip.end()
             self._icon_cache[key] = pm
         p.drawPixmap(icon_rect.topLeft(), pm)
 
