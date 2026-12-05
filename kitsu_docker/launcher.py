@@ -45,21 +45,29 @@ class HyperLaunchEngine:
     def __init__(self, config: DockConfig, kitsu_auth: Any = None) -> None:
         self.config = config
         self.kitsu_auth = kitsu_auth
-        self._warm_slot: Optional[WarmSlot] = None
+        self._warm_slots: List[WarmSlot] = []
         self._warm_lock = threading.Lock()
         self._shutting_down = False
 
     def get_warm_pid(self) -> Optional[int]:
+        pids = self.get_warm_pids()
+        return pids[0] if pids else None
+
+    def get_warm_pids(self) -> List[int]:
         with self._warm_lock:
-            if self._warm_slot and self._warm_slot.process.poll() is None:
-                return self._warm_slot.process.pid
-        return None
+            self._warm_slots = [s for s in self._warm_slots if s.process.poll() is None]
+            return [s.process.pid for s in self._warm_slots]
 
     def ensure_warm_pool(self) -> None:
-        """Asynchronously ensure one warm standby worker is ready if enabled."""
+        """Asynchronously ensure configured number of warm standby workers are ready."""
         if self._shutting_down or not self.config.warm_pool_enabled:
             return
-        threading.Thread(target=self._spawn_warm_worker, daemon=True, name="WarmPoolSpawner").start()
+        target = max(1, min(3, int(getattr(self.config, "warm_pool_size", 2))))
+        with self._warm_lock:
+            self._warm_slots = [s for s in self._warm_slots if s.process.poll() is None]
+            needed = max(0, target - len(self._warm_slots))
+        for _ in range(needed):
+            threading.Thread(target=self._spawn_warm_worker, daemon=True, name="WarmPoolSpawner").start()
 
     def _resolve_kpm_python(self, gui: bool = True) -> str:
         if self.config.custom_python_exe and os.path.isfile(self.config.custom_python_exe):
@@ -87,10 +95,12 @@ class HyperLaunchEngine:
         return self._resolve_kpm_python(gui=True)
 
     def _spawn_warm_worker(self) -> None:
+        target = max(1, min(3, int(getattr(self.config, "warm_pool_size", 2))))
         with self._warm_lock:
             if self._shutting_down or not self.config.warm_pool_enabled:
                 return
-            if self._warm_slot and self._warm_slot.process.poll() is None:
+            self._warm_slots = [s for s in self._warm_slots if s.process.poll() is None]
+            if len(self._warm_slots) >= target:
                 return
 
         py_exe = self._resolve_kpm_python(gui=True)
@@ -118,13 +128,14 @@ class HyperLaunchEngine:
             if line.startswith("READY:"):
                 port = int(line.split(":", 1)[1])
                 with self._warm_lock:
-                    if self._shutting_down:
+                    self._warm_slots = [s for s in self._warm_slots if s.process.poll() is None]
+                    if self._shutting_down or len(self._warm_slots) >= target:
                         try:
                             proc.terminate()
                         except Exception:
                             pass
                         return
-                    self._warm_slot = WarmSlot(process=proc, port=port)
+                    self._warm_slots.append(WarmSlot(process=proc, port=port))
             else:
                 try:
                     proc.terminate()
@@ -134,22 +145,23 @@ class HyperLaunchEngine:
             pass
 
     def shutdown(self) -> None:
-        """Cleanly terminate any unused warm standby worker."""
+        """Cleanly terminate any unused warm standby workers."""
         self._shutting_down = True
         with self._warm_lock:
-            slot = self._warm_slot
-            self._warm_slot = None
-        if slot and slot.process.poll() is None:
-            try:
-                with socket.create_connection(("127.0.0.1", slot.port), timeout=0.3) as sock:
-                    sock.sendall(json.dumps({"action": "quit"}).encode("utf-8"))
-            except Exception:
-                pass
-            try:
-                slot.process.terminate()
-                slot.process.wait(timeout=1.0)
-            except Exception:
-                pass
+            slots = list(self._warm_slots)
+            self._warm_slots.clear()
+        for slot in slots:
+            if slot.process.poll() is None:
+                try:
+                    with socket.create_connection(("127.0.0.1", slot.port), timeout=0.3) as sock:
+                        sock.sendall(json.dumps({"action": "quit"}).encode("utf-8"))
+                except Exception:
+                    pass
+                try:
+                    slot.process.terminate()
+                    slot.process.wait(timeout=1.0)
+                except Exception:
+                    pass
 
     def launch_app(
         self,
@@ -247,10 +259,12 @@ class HyperLaunchEngine:
         return env
 
     def _try_warm_dispatch(self, script: str, cwd: str, args: List[str], env: Dict[str, str]) -> Optional[int]:
+        slot: Optional[WarmSlot] = None
         with self._warm_lock:
-            slot = self._warm_slot
-            self._warm_slot = None
-        if not slot or slot.process.poll() is not None:
+            self._warm_slots = [s for s in self._warm_slots if s.process.poll() is None]
+            if self._warm_slots:
+                slot = self._warm_slots.pop(0)
+        if not slot:
             return None
         try:
             payload = json.dumps({"script": script, "cwd": cwd, "args": args, "env": env}).encode("utf-8")

@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.20` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.21` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-05]
+  - **Version 1.21:** Major UX, performance & ergonomics upgrade: fix `ResponsiveDeckGrid.resizeEvent` layout cache, cache `DeckButton` chamfered `QPainterPath`, upgrade Hyper-Warm pool to 2 parallel standby slots (configurable `1–3`), add tactile button press + `×N` instance badge, add floating HUD status toast, add `Ctrl+K` / `/` Command Palette, add `Ctrl+Drag` button reordering, add per-button `Edit Button...` dialog, add optional `Auto-Hide Edge Drawer`, add 1-click `Start with Windows` (`HKCU\...\Run`), and upgrade HTML5 Web Deck with Kitsu SSO status, Force Sync, and Stop buttons.
   - **Version 1.20:** Add `Plugins/` drop-in auto-discovery engine (`plugin_loader.py` + `Plugins/README.txt`) with zero-config detection of `.bat`/`.sh`/`.py`/`.exe`/`.venv`, optional `plugin.json` manifest overrides, custom `icon.png`/`icon.ico` rendering in `DeckButton`, automatic merging into `KITSU CORE`, built-in override support for portable deployments, live `QFileSystemWatcher` hot-reload, `Open Plugins Folder` / `Rescan Plugins` menu actions, and unit tests (`test_plugin_loader.py`).
 - [26-12-03]
   - **Version 1.14:** Auto-upgrade stale background `KITSU DOCKER` instances when launching `KITSU_DOCKER.bat`/`.vbs` (version-aware single-instance IPC in `main.py`), and escape `&` in `Lock Position && Size` and `Info && Changelog...` menu labels.

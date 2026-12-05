@@ -66,6 +66,7 @@ class ResponsiveDeckGrid(QWidget):
     app_clicked = Signal(str, bool)
     files_dropped = Signal(str, list)
     context_requested = Signal(str, QPoint)
+    app_reordered = Signal(str, str)  # (source_app_id, target_app_id)
 
     def __init__(self, theme: SciFiTheme, parent=None) -> None:
         super().__init__(parent)
@@ -95,6 +96,7 @@ class ResponsiveDeckGrid(QWidget):
             btn.clicked_app.connect(self.app_clicked.emit)
             btn.files_dropped.connect(self.files_dropped.emit)
             btn.context_requested.connect(self.context_requested.emit)
+            btn.reorder_requested.connect(self.app_reordered.emit)
             self.buttons[app.id] = btn
             self._ordered_ids.append(app.id)
 
@@ -120,7 +122,6 @@ class ResponsiveDeckGrid(QWidget):
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
-        self._current_grid_dims = (0, 0)
         self.relayout()
 
     def relayout(self) -> None:

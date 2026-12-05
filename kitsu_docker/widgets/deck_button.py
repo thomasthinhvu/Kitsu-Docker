@@ -6,9 +6,10 @@ import math
 from pathlib import Path
 from typing import List
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
+    QDrag,
     QDragEnterEvent,
     QDragLeaveEvent,
     QDropEvent,
@@ -33,6 +34,7 @@ class DeckButton(QWidget):
     clicked_app = Signal(str, bool)          # (app_id, force_new)
     files_dropped = Signal(str, list)        # (app_id, list[str])
     context_requested = Signal(str, QPoint)  # (app_id, global_pos)
+    reorder_requested = Signal(str, str)     # (source_app_id, target_app_id)
 
     def __init__(self, app: AppEntry, theme: SciFiTheme, parent=None) -> None:
         super().__init__(parent)
@@ -41,6 +43,7 @@ class DeckButton(QWidget):
         self.running = False
         self.booting = False
         self.hovered = False
+        self.pressed = False
         self.drag_over = False
         self.pids: List[int] = []
         self.ram_mb: float = 0.0
@@ -48,6 +51,9 @@ class DeckButton(QWidget):
         self.anim_phase: float = 0.0
         self._icon_cache: dict = {}
         self._text_cache: dict = {}
+        self._cached_key_dims: tuple[int, int] = (0, 0)
+        self._cached_key_path: Optional[QPainterPath] = None
+        self._drag_start_pos: Optional[QPoint] = None
 
         self._tip_timer = QTimer(self)
         self._tip_timer.setSingleShot(True)
@@ -129,8 +135,12 @@ class DeckButton(QWidget):
             if event.modifiers() & Qt.KeyboardModifier.AltModifier:
                 event.ignore()
                 return
-            force_new = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-            self.clicked_app.emit(self.app.id, force_new)
+            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                self._drag_start_pos = event.position().toPoint()
+                event.accept()
+                return
+            self.pressed = True
+            self.update()
             event.accept()
             return
         if event.button() == Qt.MouseButton.RightButton:
@@ -138,6 +148,31 @@ class DeckButton(QWidget):
             event.accept()
             return
         super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self._drag_start_pos is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            if (event.position().toPoint() - self._drag_start_pos).manhattanLength() >= 10:
+                drag = QDrag(self)
+                mime = QMimeData()
+                mime.setData("application/x-kitsu-appid", self.app.id.encode("utf-8"))
+                drag.setMimeData(mime)
+                drag.setPixmap(self.grab())
+                self._drag_start_pos = None
+                drag.exec(Qt.DropAction.MoveAction)
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        self._drag_start_pos = None
+        if event.button() == Qt.MouseButton.LeftButton and self.pressed:
+            self.pressed = False
+            self.update()
+            if self.rect().contains(event.position().toPoint()):
+                force_new = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                self.clicked_app.emit(self.app.id, force_new)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def _accepts_urls(self, urls) -> List[str]:
         paths: List[str] = []
@@ -156,6 +191,13 @@ class DeckButton(QWidget):
         return paths
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # type: ignore[override]
+        if event.mimeData().hasFormat("application/x-kitsu-appid"):
+            src_id = bytes(event.mimeData().data("application/x-kitsu-appid")).decode("utf-8", errors="ignore")
+            if src_id and src_id != self.app.id:
+                self.drag_over = True
+                self.update()
+                event.acceptProposedAction()
+                return
         if event.mimeData().hasUrls():
             valid = self._accepts_urls(event.mimeData().urls())
             if valid:
@@ -173,6 +215,12 @@ class DeckButton(QWidget):
     def dropEvent(self, event: QDropEvent) -> None:  # type: ignore[override]
         self.drag_over = False
         self.update()
+        if event.mimeData().hasFormat("application/x-kitsu-appid"):
+            src_id = bytes(event.mimeData().data("application/x-kitsu-appid")).decode("utf-8", errors="ignore")
+            if src_id and src_id != self.app.id:
+                self.reorder_requested.emit(src_id, self.app.id)
+                event.acceptProposedAction()
+                return
         if event.mimeData().hasUrls():
             valid = self._accepts_urls(event.mimeData().urls())
             if valid:
@@ -188,23 +236,28 @@ class DeckButton(QWidget):
 
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if self.pressed:
+            p.translate(0.0, 1.5)
 
         tier = self.scale_tier()
         accent = QColor(self.app.accent_color)
         rect = QRectF(2.0, 2.0, w - 4.0, h - 4.0)
-        chamfer = min(10.0, min(w, h) * 0.14)
-
-        key_path = QPainterPath()
-        x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
-        key_path.moveTo(x0 + chamfer, y0)
-        key_path.lineTo(x1 - chamfer * 0.4, y0)
-        key_path.lineTo(x1, y0 + chamfer * 0.4)
-        key_path.lineTo(x1, y1 - chamfer)
-        key_path.lineTo(x1 - chamfer, y1)
-        key_path.lineTo(x0 + chamfer * 0.4, y1)
-        key_path.lineTo(x0, y1 - chamfer * 0.4)
-        key_path.lineTo(x0, y0 + chamfer)
-        key_path.closeSubpath()
+        if self._cached_key_path is None or self._cached_key_dims != (w, h):
+            chamfer = min(10.0, min(w, h) * 0.14)
+            kp = QPainterPath()
+            x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
+            kp.moveTo(x0 + chamfer, y0)
+            kp.lineTo(x1 - chamfer * 0.4, y0)
+            kp.lineTo(x1, y0 + chamfer * 0.4)
+            kp.lineTo(x1, y1 - chamfer)
+            kp.lineTo(x1 - chamfer, y1)
+            kp.lineTo(x0 + chamfer * 0.4, y1)
+            kp.lineTo(x0, y1 - chamfer * 0.4)
+            kp.lineTo(x0, y0 + chamfer)
+            kp.closeSubpath()
+            self._cached_key_path = kp
+            self._cached_key_dims = (w, h)
+        key_path = self._cached_key_path
 
         # Background fill
         if self.running:
@@ -237,7 +290,7 @@ class DeckButton(QWidget):
             p.fillPath(key_path, sheen)
 
         # Border
-        if self.drag_over:
+        if self.drag_over or self.pressed:
             border_color = accent
             border_w = 2.2
         elif self.running:
@@ -325,6 +378,12 @@ class DeckButton(QWidget):
                     Qt.AlignmentFlag.AlignCenter,
                     meta,
                 )
+
+        # Instance count badge (×2, ×3...) on top-left in Deck / Expanded tiers
+        if self.running and len(self.pids) > 1 and tier in ("deck", "expanded"):
+            p.setPen(accent)
+            p.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
+            p.drawText(QRectF(rect.left() + 6.0, rect.top() + 3.0, 28.0, 14.0), Qt.AlignmentFlag.AlignLeft, f"×{len(self.pids)}")
 
         # Green circular running badge at the bottom-right corner of the plugin icon
         if self.running:

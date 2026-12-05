@@ -97,6 +97,10 @@ class SettingsDialog(QDialog):
         self.chk_lock_geom.setChecked(self.config.lock_geometry)
         self.chk_snap = QCheckBox("Magnetic Screen-Edge Snapping (12 px)")
         self.chk_snap.setChecked(self.config.snap_to_edges)
+        self.chk_edge_drawer = QCheckBox("Auto-Hide Edge Drawer (collapse to 10 px neon strip)")
+        self.chk_edge_drawer.setChecked(self.config.auto_hide_edge)
+        self.chk_autostart = QCheckBox("Start KITSU DOCKER with Windows")
+        self.chk_autostart.setChecked(self.config.start_with_windows)
         self.spin_opacity = QDoubleSpinBox()
         self.spin_opacity.setRange(0.4, 1.0)
         self.spin_opacity.setSingleStep(0.02)
@@ -104,6 +108,8 @@ class SettingsDialog(QDialog):
         form.addRow(self.chk_always_on_top)
         form.addRow(self.chk_lock_geom)
         form.addRow(self.chk_snap)
+        form.addRow(self.chk_edge_drawer)
+        form.addRow(self.chk_autostart)
         form.addRow("HUD Opacity:", self.spin_opacity)
         layout.addWidget(win_grp)
 
@@ -182,6 +188,9 @@ class SettingsDialog(QDialog):
         form = QFormLayout(perf_grp)
         self.chk_warm = QCheckBox("Enable Hyper-Warm Standby Pool (~100ms Python+PySide6 launch)")
         self.chk_warm.setChecked(self.config.warm_pool_enabled)
+        self.spin_warm_size = QSpinBox()
+        self.spin_warm_size.setRange(1, 3)
+        self.spin_warm_size.setValue(max(1, min(3, int(getattr(self.config, "warm_pool_size", 2)))))
         self.spin_poll = QSpinBox()
         self.spin_poll.setRange(400, 10000)
         self.spin_poll.setSingleStep(100)
@@ -200,6 +209,7 @@ class SettingsDialog(QDialog):
         py_row.addWidget(btn_browse_py)
 
         form.addRow(self.chk_warm)
+        form.addRow("Warm Standby Slots (1–3):", self.spin_warm_size)
         form.addRow("Process Poll Interval (ms):", self.spin_poll)
         form.addRow("Telemetry Interval (ms):", self.spin_tel)
         form.addRow("Custom Python Exe:", py_row)
@@ -542,7 +552,14 @@ class SettingsDialog(QDialog):
         self.config.always_on_top = self.chk_always_on_top.isChecked()
         self.config.lock_geometry = self.chk_lock_geom.isChecked()
         self.config.snap_to_edges = self.chk_snap.isChecked()
+        self.config.auto_hide_edge = self.chk_edge_drawer.isChecked()
+        self.config.start_with_windows = self.chk_autostart.isChecked()
         self.config.opacity = float(self.spin_opacity.value())
+
+        from kitsu_docker.app_registry import DOCK_DIR
+        from kitsu_docker.platform_bridge import set_windows_autostart
+
+        set_windows_autostart(self.config.start_with_windows, str(DOCK_DIR / "KITSU_DOCKER.vbs"))
 
         self.config.hotkey_enabled = self.chk_hotkey.isChecked()
         self.config.hotkey_combo = self.edit_hotkey.text().strip() or "Ctrl+Alt+K"
@@ -555,6 +572,7 @@ class SettingsDialog(QDialog):
         self.config.show_telemetry = self.chk_telemetry.isChecked()
 
         self.config.warm_pool_enabled = self.chk_warm.isChecked()
+        self.config.warm_pool_size = int(self.spin_warm_size.value())
         self.config.poll_interval_ms = int(self.spin_poll.value())
         self.config.telemetry_interval_ms = int(self.spin_tel.value())
         self.config.custom_python_exe = self.edit_python.text().strip()

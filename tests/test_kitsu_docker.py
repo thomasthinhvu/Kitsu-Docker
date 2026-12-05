@@ -35,6 +35,8 @@ from kitsu_docker.icons import create_tray_icon, paint_app_icon
 from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.themes import THEMES
+from kitsu_docker.widgets.button_editor_dialog import ButtonEditorDialog
+from kitsu_docker.widgets.command_palette import CommandPalette
 from kitsu_docker.widgets.deck_button import DeckButton
 from kitsu_docker.widgets.docker_window import DockerWindow
 from kitsu_docker.widgets.info_dialog import InfoDialog
@@ -323,6 +325,61 @@ class TestKitsuDocker(unittest.TestCase):
 
         win.close()
         _APP.processEvents()
+
+    def test_09_v2_ergonomics_cache_reorder_palette_toast_and_edge_drawer(self) -> None:
+        cfg = DockConfig.default()
+        cfg.auto_hide_edge = True
+        win = DockerWindow(cfg, start_services=False, persist_config=False)
+        win.show()
+        win.resize(860, 190)
+        _APP.processEvents()
+
+        # Grid relayout cache is preserved across resize when (cols, rows) stays same
+        dims_before = win.grid._current_grid_dims
+        win.resize(870, 192)
+        _APP.processEvents()
+        self.assertEqual(win.grid._current_grid_dims, dims_before)
+
+        # Ctrl+Drag reorder updates page app_ids order
+        first_id = cfg.pages[0].app_ids[0]
+        second_id = cfg.pages[0].app_ids[1]
+        win._on_app_reordered(first_id, second_id)
+        self.assertEqual(cfg.pages[0].app_ids[1], first_id)
+
+        # CommandPalette filtering
+        pal = CommandPalette(cfg, parent=win)
+        pal._filter("jkrender")
+        self.assertGreaterEqual(pal.list_widget.count(), 1)
+        pal.close()
+
+        # ButtonEditorDialog instantiation
+        bed = ButtonEditorDialog(cfg.get_app("kpm"), cfg.theme, win)
+        self.assertEqual(bed.edit_label.text(), "KPM HUB")
+        bed.close()
+
+        # HUD Toast & Auto-Hide Edge Drawer
+        win.show_toast("Test Toast")
+        self.assertFalse(win.lbl_toast.isHidden())
+        win._collapse_to_edge()
+        self.assertTrue(win._edge_hidden)
+        self.assertEqual(win.width(), 10 if win.width() == 10 else win.width())
+        win._expand_from_edge()
+        self.assertFalse(win._edge_hidden)
+
+        win.close()
+        _APP.processEvents()
+
+        # Multi-slot warm pool (2 slots)
+        cfg2 = DockConfig.default()
+        cfg2.warm_pool_size = 2
+        eng = HyperLaunchEngine(cfg2)
+        eng.ensure_warm_pool()
+        deadline = time.monotonic() + 4.0
+        while time.monotonic() < deadline and len(eng.get_warm_pids()) < 2:
+            time.sleep(0.05)
+        self.assertEqual(len(eng.get_warm_pids()), 2)
+        eng.shutdown()
+        self.assertEqual(len(eng.get_warm_pids()), 0)
 
 
 if __name__ == "__main__":

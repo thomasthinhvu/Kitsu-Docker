@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.20` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.21` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-05]
+  - **Version 1.21:** Đại tu trải nghiệm mượt hơn, xịn hơn, tiện dụng hơn: sửa lỗi cache `ResponsiveDeckGrid.resizeEvent`, cache `QPainterPath` của `DeckButton`, nâng cấp Hyper-Warm Pool lên 2 slot song song (chỉnh `1–3`), thêm hiệu ứng nhấn nút vật lý + badge `×N`, thanh Toast thông báo nổi trong HUD, bảng tìm kiếm nhanh `Command Palette` (`Ctrl+K` / `/`), kéo-thả sắp xếp nút (`Ctrl+Drag`), hộp thoại `Edit Button...` cho từng nút, chế độ `Auto-Hide Edge Drawer` tự thu sát mép màn hình, tùy chọn `Start with Windows`, và nâng cấp HTML5 Web Deck thêm Kitsu SSO + nút Sync/Stop.
   - **Version 1.20:** Thêm hệ thống tự động nhận diện thư mục `Plugins/` (`plugin_loader.py` + `Plugins/README.txt`): chỉ cần copy app (như `DavinciToAE`, `Nuke Graph`...) vào `Plugins/` là tự nhận file chạy (`.bat`/`.sh`/`.py`/`.exe`/`.venv`), hỗ trợ `plugin.json` tùy biến, vẽ icon ảnh thật (`icon.png`/`icon.ico`), gộp thẳng vào trang `KITSU CORE`, tự override app built-in khi mang sang máy khác, tự động hot-reload bằng `QFileSystemWatcher`, thêm `Open Plugins Folder` / `Rescan Plugins` vào menu và bộ test (`test_plugin_loader.py`).
 - [26-12-03]
   - **Version 1.14:** Tự động tắt instance cũ chạy ngầm và khởi chạy bản mới khi mở `KITSU_DOCKER.bat`/`.vbs` (kiểm tra `version` trong IPC `main.py`), đồng thời hiển thị đúng dấu `&` trên menu `Lock Position & Size` và `Info & Changelog...`.

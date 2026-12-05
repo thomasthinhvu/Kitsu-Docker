@@ -29,9 +29,11 @@ from kitsu_docker.kitsu_gateway import KitsuEdgeGateway
 from kitsu_docker.kitsu_sync import KitsuSyncEngine
 from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
-from kitsu_docker.platform_bridge import GlobalHotkeyListener, open_path_in_os
+from kitsu_docker.platform_bridge import GlobalHotkeyListener, open_path_in_os, set_windows_autostart
 from kitsu_docker.plugin_loader import ensure_plugins_dir, sync_plugins_into_config
 from kitsu_docker.themes import THEMES, get_theme
+from kitsu_docker.widgets.button_editor_dialog import ButtonEditorDialog
+from kitsu_docker.widgets.command_palette import CommandPalette
 from kitsu_docker.widgets.info_dialog import InfoDialog
 from kitsu_docker.widgets.kitsu_login_dialog import KitsuLoginDialog
 from kitsu_docker.widgets.responsive_grid import ResponsiveDeckGrid
@@ -50,6 +52,7 @@ class DockerWindow(QWidget):
     _sig_api_stop = Signal(str)
     _sig_api_page = Signal(str)
     _sig_kitsu_synced = Signal(dict)
+    _sig_toast = Signal(str, str)
 
     def __init__(
         self,
@@ -165,7 +168,27 @@ class DockerWindow(QWidget):
         self.grid.app_clicked.connect(self._on_app_clicked)
         self.grid.files_dropped.connect(self._on_files_dropped)
         self.grid.context_requested.connect(self._on_button_context)
+        self.grid.app_reordered.connect(self._on_app_reordered)
         self._root.addWidget(self.grid, 1)
+
+        # Floating HUD Status Toast
+        self.lbl_toast = QLabel("", self)
+        self.lbl_toast.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.lbl_toast.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_toast.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        self.lbl_toast.hide()
+        self._toast_timer = QTimer(self)
+        self._toast_timer.setSingleShot(True)
+        self._toast_timer.setInterval(2200)
+        self._toast_timer.timeout.connect(self.lbl_toast.hide)
+
+        # Auto-Hide Edge Drawer state
+        self._edge_hidden = False
+        self._edge_expanded_geom: Optional[QRect] = None
+        self._edge_hide_timer = QTimer(self)
+        self._edge_hide_timer.setSingleShot(True)
+        self._edge_hide_timer.setInterval(450)
+        self._edge_hide_timer.timeout.connect(self._collapse_to_edge)
 
         # Shared 0%-Idle-CPU Animation Clock
         self._anim_timer = QTimer(self)
@@ -207,6 +230,7 @@ class DockerWindow(QWidget):
         self._sig_api_stop.connect(self._stop_by_id)
         self._sig_api_page.connect(self._switch_page_by_key)
         self._sig_kitsu_synced.connect(self._on_kitsu_synced)
+        self._sig_toast.connect(self.show_toast)
 
         sync_plugins_into_config(self.config)
         self._plugins_rescan_timer = QTimer(self)
@@ -448,6 +472,10 @@ class DockerWindow(QWidget):
                 force_new=force_new,
                 extra_args=extra_args,
             )
+            if res.message:
+                color = self.theme.accent_secondary if res.ok else self.theme.danger
+                prefix = "⚡ " if res.tier == "warm" else ("✓ " if res.ok else "✕ ")
+                self._sig_toast.emit(f"{prefix}{res.message}", color)
             if res.ok and self.config.summon_auto_hide and res.tier != "macro":
                 QTimer.singleShot(0, self.hide)
 
@@ -504,6 +532,8 @@ class DockerWindow(QWidget):
             act_folder.triggered.connect(lambda: open_path_in_os(app.working_dir))
 
         menu.addSeparator()
+        act_edit_btn = menu.addAction("Edit Button...")
+        act_edit_btn.triggered.connect(lambda: self._edit_button(app_id))
         act_dock = menu.addAction("Dock Settings...")
         act_dock.triggered.connect(self.open_settings)
         menu.exec(global_pos)
@@ -519,6 +549,14 @@ class DockerWindow(QWidget):
         act_lock.setCheckable(True)
         act_lock.setChecked(self.config.lock_geometry)
         act_lock.triggered.connect(self._toggle_lock)
+
+        act_edge = menu.addAction("Auto-Hide Edge Drawer")
+        act_edge.setCheckable(True)
+        act_edge.setChecked(self.config.auto_hide_edge)
+        act_edge.triggered.connect(self._toggle_auto_hide_edge)
+
+        act_palette = menu.addAction("Quick Launch (Ctrl+K)...")
+        act_palette.triggered.connect(self.open_command_palette)
 
         layout_menu = menu.addMenu("Layout Mode")
         for label, val in [("Auto", "auto"), ("Horizontal (8×1)", "horizontal"), ("Vertical (1×8)", "vertical"), ("Grid 4×2", "grid_4x2"), ("Grid 2×4", "grid_2x4"), ("Grid 3×3", "grid_3x3")]:
@@ -567,6 +605,127 @@ class DockerWindow(QWidget):
 
     def _toggle_lock(self, checked: bool) -> None:
         self.config.lock_geometry = checked
+
+    def _toggle_auto_hide_edge(self, checked: bool) -> None:
+        self.config.auto_hide_edge = checked
+        if not checked and self._edge_hidden:
+            self._expand_from_edge()
+
+    def show_toast(self, message: str, color: str = "") -> None:
+        if not message or self._edge_hidden:
+            return
+        c = color or self.theme.accent_primary
+        self.lbl_toast.setText(message)
+        self.lbl_toast.setStyleSheet(
+            f"background: rgba(11, 15, 23, 225); color: {c}; "
+            f"border: 1px solid {c}; border-radius: 10px; padding: 3px 12px;"
+        )
+        self.lbl_toast.adjustSize()
+        tw = min(self.width() - 24, max(140, self.lbl_toast.width() + 8))
+        th = self.lbl_toast.height()
+        self.lbl_toast.setGeometry((self.width() - tw) // 2, self.height() - th - 10, tw, th)
+        self.lbl_toast.show()
+        self.lbl_toast.raise_()
+        self._toast_timer.start()
+
+    def _on_app_reordered(self, src_id: str, dst_id: str) -> None:
+        page = self.config.get_active_page()
+        if src_id in page.app_ids and dst_id in page.app_ids and src_id != dst_id:
+            s_idx = page.app_ids.index(src_id)
+            d_idx = page.app_ids.index(dst_id)
+            page.app_ids.insert(d_idx, page.app_ids.pop(s_idx))
+            self._load_active_page()
+            if self._persist_config:
+                try:
+                    save_config(self.config)
+                except Exception:
+                    pass
+            self.show_toast("Reordered dock buttons", self.theme.accent_primary)
+
+    def _edit_button(self, app_id: str) -> None:
+        app = self.config.get_app(app_id)
+        if not app:
+            return
+        dlg = ButtonEditorDialog(app, self.config.theme, self)
+        if dlg.exec() == ButtonEditorDialog.DialogCode.Accepted:
+            self._load_active_page()
+            if self._persist_config:
+                try:
+                    save_config(self.config)
+                except Exception:
+                    pass
+            self.show_toast(f"Updated {app.label}", self.theme.accent_secondary)
+
+    def open_command_palette(self) -> None:
+        dlg = CommandPalette(self.config, kitsu_projects=self.kitsu_sync.projects, parent=self)
+        dlg.action_triggered.connect(self._on_palette_action)
+        pos = self.mapToGlobal(QPoint(max(0, (self.width() - dlg.width()) // 2), 32))
+        dlg.move(pos)
+        dlg.exec()
+
+    def _on_palette_action(self, kind: str, payload: str) -> None:
+        if kind == "app":
+            self._launch_by_id(payload)
+        elif kind == "project":
+            idx = self.cmb_kitsu_project.findData(payload)
+            if idx >= 0:
+                self.cmb_kitsu_project.setCurrentIndex(idx)
+        elif kind == "action":
+            if payload == "kitsu_login":
+                self.open_kitsu_login()
+            elif payload == "kitsu_sync":
+                self._trigger_kitsu_warm(force=True)
+            elif payload == "open_plugins":
+                open_path_in_os(str(ensure_plugins_dir()))
+            elif payload == "rescan_plugins":
+                self.rescan_plugins()
+            elif payload == "settings":
+                self.open_settings()
+            elif payload == "info":
+                self.open_info()
+
+    def enterEvent(self, event) -> None:  # type: ignore[override]
+        self._edge_hide_timer.stop()
+        if self._edge_hidden:
+            self._expand_from_edge()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        if self.config.auto_hide_edge and not self._edge_hidden and not self.config.lock_geometry:
+            self._edge_hide_timer.start()
+        super().leaveEvent(event)
+
+    def _collapse_to_edge(self) -> None:
+        if not self.config.auto_hide_edge or self._edge_hidden:
+            return
+        screen = self._resolve_target_screen()
+        if not screen:
+            return
+        avail = screen.availableGeometry()
+        cur = self.geometry()
+        self._edge_expanded_geom = QRect(cur)
+        d_left = abs(cur.left() - avail.left())
+        d_right = abs(avail.right() - cur.right())
+        d_top = abs(cur.top() - avail.top())
+        d_min = min(d_left, d_right, d_top)
+        self._edge_hidden = True
+        self.header_bar.setVisible(False)
+        self.grid.setVisible(False)
+        if d_min == d_top:
+            self.setGeometry(cur.x(), avail.top(), cur.width(), 10)
+        elif d_min == d_right:
+            self.setGeometry(avail.right() - 9, cur.y(), 10, cur.height())
+        else:
+            self.setGeometry(avail.left(), cur.y(), 10, cur.height())
+
+    def _expand_from_edge(self) -> None:
+        if not self._edge_hidden:
+            return
+        self._edge_hidden = False
+        self.grid.setVisible(True)
+        if self._edge_expanded_geom is not None:
+            self.setGeometry(self._edge_expanded_geom)
+        self._update_header_visibility()
 
     def _set_layout_mode(self, mode: str) -> None:
         self.config.layout_mode = mode
@@ -634,6 +793,10 @@ class DockerWindow(QWidget):
         self.btn_kitsu_sync.setEnabled(True)
         self._update_kitsu_ui_state()
         self._update_header_visibility()
+        if self._last_warm_summary.get("ok"):
+            sh = self._last_warm_summary.get("shots", 0)
+            th = self._last_warm_summary.get("thumbs", 0)
+            self.show_toast(f"🟢 Kitsu synced: {sh} shots, {th} thumbs", "#22C55E")
 
     def _on_kitsu_project_changed(self, idx: int) -> None:
         if idx < 0:
@@ -771,6 +934,9 @@ class DockerWindow(QWidget):
     # Keyboard & Wheel shortcuts
     def keyPressEvent(self, event) -> None:  # type: ignore[override]
         key = event.key()
+        if (key == Qt.Key.Key_K and (event.modifiers() & Qt.KeyboardModifier.ControlModifier)) or key == Qt.Key.Key_Slash:
+            self.open_command_palette()
+            return
         if Qt.Key.Key_1 <= key <= Qt.Key.Key_9:
             idx = key - Qt.Key.Key_1
             if idx < len(self.config.pages):
@@ -1082,6 +1248,8 @@ class DockerWindow(QWidget):
         self._snap_timer.stop()
         self._save_geom_timer.stop()
         self._plugins_rescan_timer.stop()
+        self._toast_timer.stop()
+        self._edge_hide_timer.stop()
         if self.monitor:
             self.monitor.stop()
             self.monitor = None

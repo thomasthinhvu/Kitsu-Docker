@@ -52,6 +52,8 @@ class DockConfig:
     snap_threshold_px: int = 12
     opacity: float = 0.96
     start_minimized: bool = False
+    auto_hide_edge: bool = False
+    start_with_windows: bool = False
 
     # Layout & Appearance
     layout_mode: str = "auto"  # auto | horizontal | vertical | grid_4x2 | grid_2x4 | grid_3x3
@@ -61,6 +63,7 @@ class DockConfig:
 
     # Performance & Runtime
     warm_pool_enabled: bool = True
+    warm_pool_size: int = 2
     poll_interval_ms: int = 1000
     telemetry_interval_ms: int = 1800
     custom_python_exe: str = ""

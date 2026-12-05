@@ -34,6 +34,9 @@ WEB_DECK_HTML = """<!DOCTYPE html>
   .lbl { font-weight:700; font-size:14px; letter-spacing:0.8px; color:var(--text); }
   .sub { font-size:11px; color:var(--muted); }
   .meta { font-size:11px; font-family:monospace; color:var(--accent,var(--cyan)); margin-top:4px; }
+  .stop-btn { position:absolute; bottom:10px; right:10px; background:#3b121c; color:#ff4d6d; border:1px solid #ff4d6d; border-radius:6px; padding:2px 7px; font-size:11px; cursor:pointer; }
+  .kitsu-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:12px; }
+  .kitsu-pill { background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 10px; color:var(--teal); }
 </style>
 </head>
 <body>
@@ -41,6 +44,10 @@ WEB_DECK_HTML = """<!DOCTYPE html>
   <div class="brand">KITSU DOCKER // WEB DECK</div>
   <div class="tel" id="tel">CPU --% • RAM --%</div>
 </header>
+<div class="kitsu-bar" id="kitsuBar" style="display:none">
+  <div class="kitsu-pill" id="kitsuInfo">Kitsu SSO</div>
+  <button class="page-btn" onclick="syncKitsu()">↻ Sync</button>
+</div>
 <div class="pages" id="pages"></div>
 <div class="grid" id="grid"></div>
 <script>
@@ -54,13 +61,28 @@ async function api(path, method='GET', body=null) {
   return res.json();
 }
 
+async function syncKitsu() {
+  await api('/api/kitsu/refresh', 'POST', {});
+  setTimeout(refresh, 400);
+}
+
 async function refresh() {
   try {
-    const data = await api('/api/status');
+    const [data, ks] = await Promise.all([api('/api/status'), api('/api/kitsu/session').catch(()=>({}))]);
     const t = data.telemetry || {};
     let telText = `CPU ${t.cpu_pct ?? '--'}% • RAM ${t.ram_pct ?? '--'}%`;
     if (t.gpu_pct !== null && t.gpu_pct !== undefined) telText += ` • GPU ${t.gpu_pct}%`;
     document.getElementById('tel').textContent = telText;
+
+    const kb = document.getElementById('kitsuBar');
+    if (ks && ks.authenticated) {
+      kb.style.display = 'flex';
+      const uname = (ks.user && ks.user.full_name) || 'Connected';
+      const proj = ks.active_project_name || ks.active_project_id || 'No Project';
+      document.getElementById('kitsuInfo').textContent = `● Kitsu: ${uname} • ${proj}`;
+    } else {
+      kb.style.display = 'none';
+    }
 
     const pagesEl = document.getElementById('pages');
     pagesEl.innerHTML = '';
@@ -88,8 +110,13 @@ async function refresh() {
         <div class="lbl">${a.label}</div>
         <div class="sub">${a.subtitle || ''}</div>
         <div class="meta">${a.running ? ('ONLINE • ' + Math.round(a.ram_mb) + ' MB') : 'STANDBY'}</div>
+        ${a.running ? `<button class="stop-btn" title="Stop">■</button>` : ''}
       `;
       card.onclick = async () => { await api('/api/launch/' + encodeURIComponent(a.id), 'POST', {}); setTimeout(refresh, 250); };
+      if (a.running) {
+        const sb = card.querySelector('.stop-btn');
+        if (sb) sb.onclick = async (ev) => { ev.stopPropagation(); await api('/api/stop/' + encodeURIComponent(a.id), 'POST', {}); setTimeout(refresh, 300); };
+      }
       gridEl.appendChild(card);
     });
   } catch (e) {}

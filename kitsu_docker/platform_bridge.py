@@ -56,6 +56,42 @@ def open_path_in_os(target: str) -> bool:
         return False
 
 
+def set_windows_autostart(enabled: bool, target_path: str) -> bool:
+    """Enable or disable HKCU Run autostart on Windows."""
+    if not IS_WINDOWS:
+        return False
+    try:
+        import winreg
+
+        key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
+            if enabled:
+                cmd = f'wscript.exe "{target_path}"' if target_path.lower().endswith(".vbs") else f'"{target_path}"'
+                winreg.SetValueEx(key, "KitsuDocker", 0, winreg.REG_SZ, cmd)
+            else:
+                try:
+                    winreg.DeleteValue(key, "KitsuDocker")
+                except FileNotFoundError:
+                    pass
+        return True
+    except Exception:
+        return False
+
+
+def is_windows_autostart_enabled() -> bool:
+    if not IS_WINDOWS:
+        return False
+    try:
+        import winreg
+
+        key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_READ) as key:
+            winreg.QueryValueEx(key, "KitsuDocker")
+            return True
+    except Exception:
+        return False
+
+
 def focus_window_by_pid_or_title(pids: List[int], titles: List[str]) -> bool:
     """Attempt to raise and focus an existing application window."""
     if IS_WINDOWS:
