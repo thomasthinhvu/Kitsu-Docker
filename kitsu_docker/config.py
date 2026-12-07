@@ -58,6 +58,9 @@ class DockConfig:
     # Layout & Appearance
     layout_mode: str = "auto"  # auto | horizontal | vertical | grid_4x2 | grid_2x4 | grid_3x3
     theme: str = "score_studio"
+    theme_style_override: str = ""  # "" | "studio" | "hud"
+    theme_overrides: Dict[str, str] = field(default_factory=dict)
+    custom_themes: Dict[str, Dict[str, str]] = field(default_factory=dict)
     score_studio_migrated: bool = True
     running_animation: str = "plasma_orbit"  # plasma_orbit | pulse_aura | scanline | minimal
     show_telemetry: bool = True

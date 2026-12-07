@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict
+from typing import Dict, Optional
+
+from kitsu_docker.theme_sync import BUILTIN_PRESETS, resolve_tokens
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,9 @@ class SciFiTheme:
     warning: str
     success: str
     style_mode: str = "hud"  # "studio" | "hud"
+    bg_input: str = "#111216"
+    accent_fg: str = "#18191D"
+    accent_selection: str = "#0A84FF"
 
 
 THEMES: Dict[str, SciFiTheme] = {
@@ -152,3 +157,45 @@ THEMES: Dict[str, SciFiTheme] = {
 def get_theme(key: str) -> SciFiTheme:
     """Return a theme by key, defaulting to score_studio."""
     return THEMES.get(key, THEMES["score_studio"])
+
+
+def resolve_dock_theme(
+    preset_key: str,
+    style_mode: Optional[str] = None,
+    overrides: Optional[Dict[str, str]] = None,
+    custom_themes: Optional[Dict[str, Dict[str, str]]] = None,
+) -> SciFiTheme:
+    """Build a live SciFiTheme from preset + custom color overrides."""
+    if custom_themes and preset_key in custom_themes:
+        base_tokens = resolve_tokens("score_studio", custom_themes[preset_key])
+        tokens = resolve_tokens("score_studio", {**base_tokens, **(overrides or {})})
+        default_mode = "studio"
+        name = preset_key
+    else:
+        tokens = resolve_tokens(preset_key, overrides)
+        default_mode = BUILTIN_PRESETS.get(preset_key, {}).get("style_mode", "studio")
+        name = BUILTIN_PRESETS.get(preset_key, {}).get("name", preset_key)
+    mode = style_mode if style_mode in ("studio", "hud") else default_mode
+    return SciFiTheme(
+        key=preset_key,
+        name=name,
+        bg_primary=tokens["bg_canvas"],
+        bg_secondary=tokens["bg_panel"],
+        bg_button_idle=tokens["bg_card"],
+        bg_button_hover=tokens["bg_button_hover"],
+        bg_button_active=tokens["bg_button_active"],
+        border_idle=tokens["border"],
+        border_hud=tokens["border"] if mode == "studio" else tokens["accent_primary"],
+        accent_primary=tokens["accent_primary"],
+        accent_secondary=tokens["accent_secondary"],
+        text_primary=tokens["text_primary"],
+        text_secondary=tokens["text_secondary"],
+        text_muted=tokens["text_muted"],
+        danger=tokens["danger"],
+        warning=tokens["warning"],
+        success=tokens["success"],
+        style_mode=mode,
+        bg_input=tokens["bg_input"],
+        accent_fg=tokens["accent_fg"],
+        accent_selection=tokens["accent_selection"],
+    )

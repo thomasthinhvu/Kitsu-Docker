@@ -31,7 +31,8 @@ from kitsu_docker.launcher import HyperLaunchEngine
 from kitsu_docker.monitor import DockMonitorThread
 from kitsu_docker.platform_bridge import GlobalHotkeyListener, open_path_in_os, set_windows_autostart
 from kitsu_docker.plugin_loader import ensure_plugins_dir, sync_plugins_into_config
-from kitsu_docker.themes import THEMES, get_theme
+from kitsu_docker.theme_sync import resolve_tokens, save_shared_theme
+from kitsu_docker.themes import THEMES, SciFiTheme, get_theme, resolve_dock_theme
 from kitsu_docker.widgets.button_editor_dialog import ButtonEditorDialog
 from kitsu_docker.widgets.command_palette import CommandPalette
 from kitsu_docker.widgets.info_dialog import InfoDialog
@@ -63,7 +64,13 @@ class DockerWindow(QWidget):
     ) -> None:
         super().__init__(parent)
         self.config = config
-        self.theme = get_theme(config.theme)
+        self.theme: SciFiTheme = resolve_dock_theme(
+            self.config.theme,
+            self.config.theme_style_override or None,
+            self.config.theme_overrides,
+            self.config.custom_themes,
+        )
+        self._sync_shared_theme()
         self._start_services = start_services
         self._persist_config = persist_config
 
@@ -136,6 +143,13 @@ class DockerWindow(QWidget):
         self.lbl_telemetry = QLabel("CPU --% • RAM --%", self.header_bar)
         self.lbl_telemetry.setFont(QFont("Consolas", 8))
         h_lay.addWidget(self.lbl_telemetry)
+
+        self.btn_palette = QPushButton("🎨", self.header_bar)
+        self.btn_palette.setFixedSize(22, 20)
+        self.btn_palette.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_palette.setToolTip("Theme & Color Studio (Sync All Apps)")
+        self.btn_palette.clicked.connect(self.open_theme_studio)
+        h_lay.addWidget(self.btn_palette)
 
         self.btn_info = QPushButton("i", self.header_bar)
         self.btn_info.setFixedSize(22, 20)
@@ -346,6 +360,7 @@ class DockerWindow(QWidget):
                 f"border: 1px solid {t.border_idle}; border-radius: 4px; padding: 0 6px; font-size: 10px; }}"
                 f"QComboBox::drop-down {{ border: none; width: 14px; }}"
             )
+        self.btn_palette.setStyleSheet(btn_css)
         self.btn_info.setStyleSheet(btn_css)
         self.btn_settings.setStyleSheet(btn_css)
         self.btn_min.setStyleSheet(btn_css)
@@ -377,7 +392,7 @@ class DockerWindow(QWidget):
             if is_studio:
                 if active:
                     btn.setStyleSheet(
-                        f"QPushButton {{ background: {t.accent_primary}; color: #18191D; "
+                        f"QPushButton {{ background: {t.accent_primary}; color: {getattr(t, 'accent_fg', '#18191D')}; "
                         f"border: none; border-radius: 10px; padding: 0 11px; font-weight: 700; font-size: 10px; }}"
                     )
                 else:
@@ -599,6 +614,9 @@ class DockerWindow(QWidget):
             a.triggered.connect(lambda _c=False, v=val: self._set_layout_mode(v))
 
         theme_menu = menu.addMenu("Theme Preset")
+        act_studio = theme_menu.addAction("🎨 Theme & Color Studio...")
+        act_studio.triggered.connect(self.open_theme_studio)
+        theme_menu.addSeparator()
         for key, th in THEMES.items():
             a = theme_menu.addAction(th.name)
             a.setCheckable(True)
@@ -764,12 +782,47 @@ class DockerWindow(QWidget):
         self.config.layout_mode = mode
         self.grid.set_layout_mode(mode)
 
+    def _sync_shared_theme(self) -> None:
+        try:
+            preset = self.config.theme
+            if preset in self.config.custom_themes:
+                tokens = resolve_tokens("score_studio", {**self.config.custom_themes[preset], **self.config.theme_overrides})
+            else:
+                tokens = resolve_tokens(preset, self.config.theme_overrides)
+            save_shared_theme(preset, getattr(self.theme, "style_mode", "studio"), tokens)
+        except Exception:
+            pass
+
     def _set_theme(self, key: str) -> None:
         self.config.theme = key
-        self.theme = get_theme(key)
+        self.config.theme_overrides = {}
+        self.config.theme_style_override = ""
+        self.theme = resolve_dock_theme(key, None, None, self.config.custom_themes)
         self.grid.set_theme(self.theme)
         self._apply_theme_styles()
         self.update()
+        self._sync_shared_theme()
+        save_config(self.config)
+
+    def open_theme_studio(self) -> None:
+        from kitsu_docker.widgets.theme_studio_dialog import ThemeStudioDialog
+
+        dlg = ThemeStudioDialog(self.config, self._apply_custom_theme, self)
+        dlg.exec()
+
+    def _apply_custom_theme(self, preset_key: str, style_mode: str, tokens: Dict[str, str]) -> None:
+        self.config.theme = preset_key
+        self.config.theme_style_override = style_mode
+        self.config.theme_overrides = dict(tokens)
+        self.theme = resolve_dock_theme(preset_key, style_mode, tokens, self.config.custom_themes)
+        self.grid.set_theme(self.theme)
+        self._apply_theme_styles()
+        self.update()
+        try:
+            save_shared_theme(preset_key, style_mode, tokens)
+            save_config(self.config)
+        except Exception:
+            pass
 
     def summon_dock(self) -> None:
         """Raise and focus KITSU DOCKER (optionally centered near cursor)."""
@@ -907,7 +960,13 @@ class DockerWindow(QWidget):
             self.launcher.config = self.config
             if self.monitor:
                 self.monitor.config = self.config
-            self.theme = get_theme(self.config.theme)
+            self.theme = resolve_dock_theme(
+                self.config.theme,
+                self.config.theme_style_override or None,
+                self.config.theme_overrides,
+                self.config.custom_themes,
+            )
+            self._sync_shared_theme()
             self._apply_window_flags()
             self.show()
             self.grid.set_theme(self.theme)

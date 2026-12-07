@@ -74,10 +74,11 @@ class SettingsDialog(QDialog):
             QGroupBox {{ border: 1px solid {t.border_idle}; border-radius: 6px; margin-top: 10px; padding-top: 10px; font-weight: bold; color: {t.accent_primary}; }}
             QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; }}
             QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QListWidget {{
-                background: {t.bg_primary}; color: {t.text_primary}; border: 1px solid {t.border_idle}; border-radius: 4px; padding: 4px 6px;
+                background: {getattr(t, 'bg_input', '#111216')}; color: {t.text_primary}; border: 1px solid {t.border_idle}; border-radius: 6px; padding: 4px 8px;
             }}
+            QLabel, QCheckBox {{ background: transparent; color: {t.text_primary}; }}
             QPushButton {{
-                background: {t.bg_button_idle}; color: {t.text_primary}; border: 1px solid {t.border_idle}; border-radius: 4px; padding: 6px 12px;
+                background: {t.bg_button_idle}; color: {t.text_primary}; border: 1px solid {t.border_idle}; border-radius: 6px; padding: 6px 12px;
             }}
             QPushButton:hover {{ border-color: {t.accent_primary}; color: {t.accent_primary}; }}
             QCheckBox {{ color: {t.text_primary}; }}

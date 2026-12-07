@@ -270,7 +270,13 @@ class CompanionAPIServer:
                     self._send_json(200, ev)
                     return
                 if path == "/" or path == "/index.html":
-                    html = WEB_DECK_HTML.encode("utf-8")
+                    from kitsu_docker.theme_sync import load_shared_theme
+                    tk = load_shared_theme().get("tokens", {})
+                    rendered = WEB_DECK_HTML.replace(
+                        ":root { --bg:#18191D; --card:#23262D; --border:#2E3138; --cyan:#F3C669; --teal:#49C5B6; --text:#F0F1F4; --muted:#9BA1AE; }",
+                        f":root {{ --bg:{tk.get('bg_canvas','#18191D')}; --card:{tk.get('bg_card','#23262D')}; --border:{tk.get('border','#2E3138')}; --cyan:{tk.get('accent_primary','#F3C669')}; --teal:{tk.get('accent_secondary','#49C5B6')}; --text:{tk.get('text_primary','#F0F1F4')}; --muted:{tk.get('text_secondary','#9BA1AE')}; }}",
+                    )
+                    html = rendered.encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(html)))
