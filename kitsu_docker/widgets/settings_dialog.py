@@ -82,6 +82,10 @@ class SettingsDialog(QDialog):
             QPushButton:hover {{ border-color: {t.accent_primary}; color: {t.accent_primary}; }}
             QCheckBox {{ color: {t.text_primary}; }}
             QLabel {{ color: {t.text_secondary}; }}
+            QScrollBar:vertical {{ background: {t.bg_primary}; width: 6px; margin: 0; }}
+            QScrollBar::handle:vertical {{ background: #353942; min-height: 24px; border-radius: 3px; }}
+            QScrollBar::handle:vertical:hover {{ background: #4B5160; }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
             """
         )
 
@@ -172,7 +176,7 @@ class SettingsDialog(QDialog):
         self.chk_telemetry = QCheckBox("Show Live Mini Telemetry HUD (CPU / RAM / GPU %)")
         self.chk_telemetry.setChecked(self.config.show_telemetry)
 
-        form.addRow("Sci-Fi Theme:", self.cmb_theme)
+        form.addRow("Theme Preset:", self.cmb_theme)
         form.addRow("Layout Mode:", self.cmb_layout)
         form.addRow("Running Animation:", self.cmb_anim)
         form.addRow(self.chk_telemetry)

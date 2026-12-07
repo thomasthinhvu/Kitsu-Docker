@@ -240,23 +240,29 @@ class DeckButton(QWidget):
             p.translate(0.0, 1.5)
 
         tier = self.scale_tier()
+        is_studio = getattr(self.theme, "style_mode", "hud") == "studio"
         accent = QColor(self.app.accent_color)
         rect = QRectF(2.0, 2.0, w - 4.0, h - 4.0)
-        if self._cached_key_path is None or self._cached_key_dims != (w, h):
-            chamfer = min(10.0, min(w, h) * 0.14)
+        cache_key = (w, h, is_studio)
+        if self._cached_key_path is None or self._cached_key_dims != cache_key:
             kp = QPainterPath()
-            x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
-            kp.moveTo(x0 + chamfer, y0)
-            kp.lineTo(x1 - chamfer * 0.4, y0)
-            kp.lineTo(x1, y0 + chamfer * 0.4)
-            kp.lineTo(x1, y1 - chamfer)
-            kp.lineTo(x1 - chamfer, y1)
-            kp.lineTo(x0 + chamfer * 0.4, y1)
-            kp.lineTo(x0, y1 - chamfer * 0.4)
-            kp.lineTo(x0, y0 + chamfer)
-            kp.closeSubpath()
+            if is_studio:
+                radius = min(10.0, min(w, h) * 0.14)
+                kp.addRoundedRect(rect, radius, radius)
+            else:
+                chamfer = min(10.0, min(w, h) * 0.14)
+                x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
+                kp.moveTo(x0 + chamfer, y0)
+                kp.lineTo(x1 - chamfer * 0.4, y0)
+                kp.lineTo(x1, y0 + chamfer * 0.4)
+                kp.lineTo(x1, y1 - chamfer)
+                kp.lineTo(x1 - chamfer, y1)
+                kp.lineTo(x0 + chamfer * 0.4, y1)
+                kp.lineTo(x0, y1 - chamfer * 0.4)
+                kp.lineTo(x0, y0 + chamfer)
+                kp.closeSubpath()
             self._cached_key_path = kp
-            self._cached_key_dims = (w, h)
+            self._cached_key_dims = cache_key
         key_path = self._cached_key_path
 
         # Background fill
@@ -269,28 +275,55 @@ class DeckButton(QWidget):
 
         if self.running and self.animation_style == "pulse_aura":
             pulse = 0.5 + 0.5 * math.sin(self.anim_phase * 2.0 * math.pi)
-            bg = bg.lighter(int(100 + 18 * pulse))
+            bg = bg.lighter(int(100 + 14 * pulse))
 
-        grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        grad.setColorAt(0.0, bg.lighter(115))
-        grad.setColorAt(1.0, bg.darker(115))
-        p.fillPath(key_path, grad)
+        if is_studio:
+            p.fillPath(key_path, bg)
+            if self.drag_over:
+                tint = QColor(self.theme.accent_secondary)
+                tint.setAlpha(28)
+                p.fillPath(key_path, tint)
+            elif self.booting:
+                tint = QColor(self.theme.accent_primary)
+                tint.setAlpha(18)
+                p.fillPath(key_path, tint)
+        else:
+            grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+            grad.setColorAt(0.0, bg.lighter(115))
+            grad.setColorAt(1.0, bg.darker(115))
+            p.fillPath(key_path, grad)
 
-        # Running / Booting subtle tint
-        if self.running or self.booting or self.drag_over:
-            tint = QColor(accent)
-            tint.setAlpha(38 if self.drag_over else (28 if self.running else 20))
-            p.fillPath(key_path, tint)
+            # Running / Booting subtle tint
+            if self.running or self.booting or self.drag_over:
+                tint = QColor(accent)
+                tint.setAlpha(38 if self.drag_over else (28 if self.running else 20))
+                p.fillPath(key_path, tint)
 
-        # Glass sheen on Deck / Expanded
-        if tier in ("deck", "expanded"):
-            sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
-            sheen.setColorAt(0.0, QColor(255, 255, 255, 22))
-            sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-            p.fillPath(key_path, sheen)
+            # Glass sheen on Deck / Expanded
+            if tier in ("deck", "expanded"):
+                sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
+                sheen.setColorAt(0.0, QColor(255, 255, 255, 22))
+                sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
+                p.fillPath(key_path, sheen)
 
         # Border
-        if self.drag_over or self.pressed:
+        if is_studio:
+            if self.drag_over:
+                border_color = QColor(self.theme.accent_secondary)
+                border_w = 1.6
+            elif self.pressed:
+                border_color = QColor(self.theme.accent_primary)
+                border_w = 1.5
+            elif self.hovered:
+                border_color = QColor("#3B404C")
+                border_w = 1.2
+            elif self.running:
+                border_color = QColor("#39443C")
+                border_w = 1.2
+            else:
+                border_color = QColor(self.theme.border_idle)
+                border_w = 1.0
+        elif self.drag_over or self.pressed:
             border_color = accent
             border_w = 2.2
         elif self.running:
@@ -337,7 +370,7 @@ class DeckButton(QWidget):
             p.restore()
 
         # Icon placement by tier (cached HiDPI pixmap for 100x faster repaints)
-        glow_amt = 1.0 if self.running else (0.55 if self.hovered else 0.1)
+        glow_amt = 0.0 if is_studio else (1.0 if self.running else (0.55 if self.hovered else 0.1))
         if tier == "micro":
             icon_rect = QRectF(rect.left() + 4, rect.top() + 4, rect.width() - 8, rect.height() - 8)
             self._draw_cached_icon(p, icon_rect, accent, glow_amt)
@@ -349,12 +382,30 @@ class DeckButton(QWidget):
         elif tier == "deck":
             icon_h = rect.height() * 0.55
             icon_rect = QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, icon_h)
-            self._draw_cached_icon(p, icon_rect, accent, glow_amt)
+            if is_studio:
+                box_s = min(icon_rect.width(), icon_rect.height()) * 0.92
+                box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
+                c_t = QColor(accent); c_t.setAlpha(22)
+                c_r = QColor(accent); c_r.setAlpha(55)
+                p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
+                p.drawRoundedRect(box, 11.0, 11.0)
+                self._draw_cached_icon(p, box.adjusted(6, 6, -6, -6), accent, 0.0)
+            else:
+                self._draw_cached_icon(p, icon_rect, accent, glow_amt)
             self._draw_label(p, QRectF(rect.left() + 4, rect.top() + icon_h + 7, rect.width() - 8, 20), 9.5)
         else:  # expanded
             icon_h = rect.height() * 0.48
             icon_rect = QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, icon_h)
-            self._draw_cached_icon(p, icon_rect, accent, glow_amt)
+            if is_studio:
+                box_s = min(icon_rect.width(), icon_rect.height()) * 0.88
+                box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
+                c_t = QColor(accent); c_t.setAlpha(22)
+                c_r = QColor(accent); c_r.setAlpha(55)
+                p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
+                p.drawRoundedRect(box, 13.0, 13.0)
+                self._draw_cached_icon(p, box.adjusted(8, 8, -8, -8), accent, 0.0)
+            else:
+                self._draw_cached_icon(p, icon_rect, accent, glow_amt)
             lbl_y = rect.top() + icon_h + 12
             self._draw_label(p, QRectF(rect.left() + 6, lbl_y, rect.width() - 12, 20), 10.5)
             # Subtitle

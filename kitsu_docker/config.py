@@ -57,7 +57,8 @@ class DockConfig:
 
     # Layout & Appearance
     layout_mode: str = "auto"  # auto | horizontal | vertical | grid_4x2 | grid_2x4 | grid_3x3
-    theme: str = "cyber_obsidian"
+    theme: str = "score_studio"
+    score_studio_migrated: bool = True
     running_animation: str = "plasma_orbit"  # plasma_orbit | pulse_aura | scanline | minimal
     show_telemetry: bool = True
 
@@ -116,6 +117,10 @@ class DockConfig:
         defaults = cls.default()
         known = {f.name for f in cls.__dataclass_fields__.values()} - {"pages", "apps"}
         kwargs = {k: v for k, v in data.items() if k in known}
+        if not data.get("score_studio_migrated", False):
+            if kwargs.get("theme", "cyber_obsidian") == "cyber_obsidian":
+                kwargs["theme"] = "score_studio"
+            kwargs["score_studio_migrated"] = True
 
         raw_apps = data.get("apps")
         if isinstance(raw_apps, list) and raw_apps:

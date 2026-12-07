@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.21` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.30` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -38,6 +38,9 @@
 ---
 
 ## My Modification update
+
+- [26-12-07]
+  - **Version 1.30:** Redesign **KITSU DOCKER** and all **8 VIBE_CODE pipeline tools** in the unified **Score Studio (Pro Dark)** aesthetic (`#18191D` matte charcoal canvas, `#202227` header/panels, `#23262D` cards with `1px` `#2E3138` hairline borders, `#F3C669` Warm Gold active pills/CTAs, `#0A84FF` selection highlight, `#49C5B6` dashed drop-zones, and slim `6px` scrollbars): set `score_studio` as default preset in `themes.py`/`config.py` (with automatic migration from old default and 5 legacy Sci-Fi presets preserved in Settings), added rounded Pro Studio keycaps + squircle icon badges in `DeckButton`, updated `DockerWindow` and HTML5 Web Deck (`companion_server.py`), and restyled `Kitsu-Feedback`, `Kitsu-Data-tools2.0`, `JKrender+`, `NUKE RENDER MANAGER`, `autoMedia`, `autocollect`, `autowrite`, and `KPM 1.0`.
 
 - [26-12-05]
   - **Version 1.21:** Major UX, performance & ergonomics upgrade: fix `ResponsiveDeckGrid.resizeEvent` layout cache, cache `DeckButton` chamfered `QPainterPath`, upgrade Hyper-Warm pool to 2 parallel standby slots (configurable `1–3`), add tactile button press + `×N` instance badge, add floating HUD status toast, add `Ctrl+K` / `/` Command Palette, add `Ctrl+Drag` button reordering, add per-button `Edit Button...` dialog, add optional `Auto-Hide Edge Drawer`, add 1-click `Start with Windows` (`HKCU\...\Run`), and upgrade HTML5 Web Deck with Kitsu SSO status, Force Sync, and Stop buttons.

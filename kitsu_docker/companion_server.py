@@ -16,7 +16,7 @@ WEB_DECK_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>KITSU DOCKER // Web Deck</title>
 <style>
-  :root { --bg:#0b0f17; --card:#131b2b; --border:#24324a; --cyan:#00e5ff; --teal:#00ffa6; --text:#e6f1ff; --muted:#94a3b8; }
+  :root { --bg:#18191D; --card:#23262D; --border:#2E3138; --cyan:#F3C669; --teal:#49C5B6; --text:#F0F1F4; --muted:#9BA1AE; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); padding:14px; }
   header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px; }

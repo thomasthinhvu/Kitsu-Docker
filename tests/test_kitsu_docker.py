@@ -109,7 +109,8 @@ class TestKitsuDocker(unittest.TestCase):
         self.assertGreater(rows_t, cols_t)
 
     def test_04_procedural_icons_and_themes(self) -> None:
-        self.assertEqual(len(THEMES), 5)
+        self.assertGreaterEqual(len(THEMES), 6)
+        self.assertIn("score_studio", THEMES)
         pm = QPixmap(64, 64)
         pm.fill(QColor("#000000"))
         p = QPainter(pm)

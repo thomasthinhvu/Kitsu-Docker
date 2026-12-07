@@ -315,22 +315,42 @@ class DockerWindow(QWidget):
 
     def _apply_theme_styles(self) -> None:
         t = self.theme
-        self.lbl_brand.setStyleSheet(f"color: {t.accent_primary}; letter-spacing: 1.5px;")
-        self.lbl_telemetry.setStyleSheet(f"color: {t.accent_secondary};")
-        btn_css = (
-            f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_secondary}; "
-            f"border: 1px solid {t.border_idle}; border-radius: 4px; }}"
-            f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; }}"
-        )
+        is_studio = getattr(t, "style_mode", "hud") == "studio"
+        if is_studio:
+            self.header_bar.setStyleSheet(
+                f"QWidget#dock_header {{ background: {t.bg_secondary}; border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom: 1px solid {t.border_idle}; }}"
+            )
+            self.lbl_brand.setStyleSheet(f"color: {t.text_primary}; letter-spacing: 0.8px; font-weight: 700;")
+            self.lbl_telemetry.setStyleSheet(f"color: {t.text_secondary}; font-family: 'Consolas', monospace;")
+            btn_css = (
+                f"QPushButton {{ background: #262930; color: {t.text_secondary}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 6px; }}"
+                f"QPushButton:hover {{ color: {t.text_primary}; border-color: #3B404C; background: #2D313A; }}"
+            )
+            cmb_css = (
+                f"QComboBox {{ background: #262930; color: {t.text_primary}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 6px; padding: 0 8px; font-size: 10px; }}"
+                f"QComboBox::drop-down {{ border: none; width: 14px; }}"
+            )
+        else:
+            self.header_bar.setStyleSheet("")
+            self.lbl_brand.setStyleSheet(f"color: {t.accent_primary}; letter-spacing: 1.5px;")
+            self.lbl_telemetry.setStyleSheet(f"color: {t.accent_secondary};")
+            btn_css = (
+                f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_secondary}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 4px; }}"
+                f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; }}"
+            )
+            cmb_css = (
+                f"QComboBox {{ background: {t.bg_button_idle}; color: {t.text_primary}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 4px; padding: 0 6px; font-size: 10px; }}"
+                f"QComboBox::drop-down {{ border: none; width: 14px; }}"
+            )
         self.btn_info.setStyleSheet(btn_css)
         self.btn_settings.setStyleSheet(btn_css)
         self.btn_min.setStyleSheet(btn_css)
         self.btn_kitsu_sync.setStyleSheet(btn_css)
-        self.cmb_kitsu_project.setStyleSheet(
-            f"QComboBox {{ background: {t.bg_button_idle}; color: {t.text_primary}; "
-            f"border: 1px solid {t.border_idle}; border-radius: 4px; padding: 0 6px; font-size: 10px; }}"
-            f"QComboBox::drop-down {{ border: none; width: 14px; }}"
-        )
+        self.cmb_kitsu_project.setStyleSheet(cmb_css)
         self._update_kitsu_ui_state()
         self._style_page_buttons()
 
@@ -351,9 +371,22 @@ class DockerWindow(QWidget):
 
     def _style_page_buttons(self) -> None:
         t = self.theme
+        is_studio = getattr(t, "style_mode", "hud") == "studio"
         for idx, btn in enumerate(getattr(self, "_page_buttons", [])):
             active = idx == self.config.active_page_index
-            if active:
+            if is_studio:
+                if active:
+                    btn.setStyleSheet(
+                        f"QPushButton {{ background: {t.accent_primary}; color: #18191D; "
+                        f"border: none; border-radius: 10px; padding: 0 11px; font-weight: 700; font-size: 10px; }}"
+                    )
+                else:
+                    btn.setStyleSheet(
+                        f"QPushButton {{ background: #262930; color: {t.text_secondary}; "
+                        f"border: 1px solid {t.border_idle}; border-radius: 10px; padding: 0 11px; font-weight: 600; font-size: 10px; }}"
+                        f"QPushButton:hover {{ color: {t.text_primary}; border-color: #3B404C; background: #2D313A; }}"
+                    )
+            elif active:
                 btn.setStyleSheet(
                     f"QPushButton {{ background: {t.bg_button_active}; color: {t.accent_primary}; "
                     f"border: 1px solid {t.accent_primary}; border-radius: 4px; padding: 0 8px; font-weight: bold; font-size: 10px; }}"
@@ -1211,34 +1244,40 @@ class DockerWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w, h = self.width(), self.height()
+        is_studio = getattr(self.theme, "style_mode", "hud") == "studio"
         chamfer = 12.0
-        x0, y0, x1, y1 = 1.5, 1.5, w - 1.5, h - 1.5
-        if self._cached_bg_path is None or self._cached_bg_size != (w, h):
+        x0, y0, x1, y1 = 1.0, 1.0, w - 1.0, h - 1.0
+        cache_key = (w, h, is_studio)
+        if self._cached_bg_path is None or self._cached_bg_size != cache_key:
             path = QPainterPath()
-            path.moveTo(x0 + chamfer, y0)
-            path.lineTo(x1 - chamfer, y0)
-            path.lineTo(x1, y0 + chamfer)
-            path.lineTo(x1, y1 - chamfer)
-            path.lineTo(x1 - chamfer, y1)
-            path.lineTo(x0 + chamfer, y1)
-            path.lineTo(x0, y1 - chamfer)
-            path.lineTo(x0, y0 + chamfer)
-            path.closeSubpath()
+            if is_studio:
+                path.addRoundedRect(QRectF(x0, y0, w - 2.0, h - 2.0), 12.0, 12.0)
+            else:
+                path.moveTo(x0 + chamfer, y0)
+                path.lineTo(x1 - chamfer, y0)
+                path.lineTo(x1, y0 + chamfer)
+                path.lineTo(x1, y1 - chamfer)
+                path.lineTo(x1 - chamfer, y1)
+                path.lineTo(x0 + chamfer, y1)
+                path.lineTo(x0, y1 - chamfer)
+                path.lineTo(x0, y0 + chamfer)
+                path.closeSubpath()
             self._cached_bg_path = path
-            self._cached_bg_size = (w, h)
+            self._cached_bg_size = cache_key
         path = self._cached_bg_path
 
         bg = QColor(self.theme.bg_primary)
-        alpha = max(90, min(255, int(round(242 * self.config.opacity))))
+        alpha = max(90, min(255, int(round((250 if is_studio else 242) * self.config.opacity))))
         bg.setAlpha(alpha)
         p.fillPath(path, bg)
-        p.setPen(QPen(QColor(self.theme.border_hud), 1.4))
+        p.setPen(QPen(QColor(self.theme.border_hud), 1.0 if is_studio else 1.4))
         p.drawPath(path)
 
-        # Corner HUD accent ticks
-        p.setPen(QPen(QColor(self.theme.accent_primary), 2.0))
-        p.drawLine(QPointF(x0 + 4, y0 + chamfer + 4), QPointF(x0 + 4, y0 + chamfer + 14))
-        p.drawLine(QPointF(x1 - 4, y1 - chamfer - 4), QPointF(x1 - 4, y1 - chamfer - 14))
+        if not is_studio:
+            # Corner HUD accent ticks
+            p.setPen(QPen(QColor(self.theme.accent_primary), 2.0))
+            p.drawLine(QPointF(x0 + 4, y0 + chamfer + 4), QPointF(x0 + 4, y0 + chamfer + 14))
+            p.drawLine(QPointF(x1 - 4, y1 - chamfer - 4), QPointF(x1 - 4, y1 - chamfer - 14))
         p.end()
 
     def shutdown_services(self) -> None:

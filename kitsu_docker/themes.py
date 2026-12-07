@@ -1,4 +1,4 @@
-"""5 Sci-Fi HUD theme presets for KITSU DOCKER."""
+"""Theme presets for KITSU DOCKER (Score Studio Pro Dark + 5 Sci-Fi HUD presets)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Dict
 
 @dataclass(frozen=True)
 class SciFiTheme:
-    """Color palette and styling tokens for the Sci-Fi HUD."""
+    """Color palette and styling tokens for KITSU DOCKER."""
 
     key: str
     name: str
@@ -27,9 +27,30 @@ class SciFiTheme:
     danger: str
     warning: str
     success: str
+    style_mode: str = "hud"  # "studio" | "hud"
 
 
 THEMES: Dict[str, SciFiTheme] = {
+    "score_studio": SciFiTheme(
+        key="score_studio",
+        name="Score Studio (Pro Dark)",
+        bg_primary="#18191D",
+        bg_secondary="#202227",
+        bg_button_idle="#23262D",
+        bg_button_hover="#2A2E37",
+        bg_button_active="#2D313A",
+        border_idle="#2E3138",
+        border_hud="#2E3138",
+        accent_primary="#F3C669",
+        accent_secondary="#49C5B6",
+        text_primary="#F0F1F4",
+        text_secondary="#9BA1AE",
+        text_muted="#6A707E",
+        danger="#FB7185",
+        warning="#F3C669",
+        success="#4ADE80",
+        style_mode="studio",
+    ),
     "cyber_obsidian": SciFiTheme(
         key="cyber_obsidian",
         name="Cyber Obsidian",
@@ -129,5 +150,5 @@ THEMES: Dict[str, SciFiTheme] = {
 
 
 def get_theme(key: str) -> SciFiTheme:
-    """Return a theme by key, defaulting to cyber_obsidian."""
-    return THEMES.get(key, THEMES["cyber_obsidian"])
+    """Return a theme by key, defaulting to score_studio."""
+    return THEMES.get(key, THEMES["score_studio"])
