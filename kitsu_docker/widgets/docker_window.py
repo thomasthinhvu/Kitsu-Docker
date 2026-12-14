@@ -329,20 +329,56 @@ class DockerWindow(QWidget):
 
     def _apply_theme_styles(self) -> None:
         t = self.theme
-        is_studio = getattr(t, "style_mode", "hud") == "studio"
-        if is_studio:
+        mode = getattr(t, "style_mode", "hud")
+        if mode == "liquid_glass":
+            self.header_bar.setStyleSheet(
+                "QWidget#dock_header { background: rgba(255, 255, 255, 135); "
+                "border-top-left-radius: 15px; border-top-right-radius: 15px; "
+                "border-bottom: 1px solid rgba(255, 255, 255, 195); }"
+            )
+            self.lbl_brand.setStyleSheet(f"color: {t.text_primary}; letter-spacing: 0.6px; font-weight: 700; background: transparent;")
+            self.lbl_telemetry.setStyleSheet(f"color: {t.text_secondary}; font-family: 'Consolas', monospace; background: transparent;")
+            btn_css = (
+                f"QPushButton {{ background: rgba(255, 255, 255, 175); color: {t.text_secondary}; "
+                f"border: 1px solid rgba(167, 182, 212, 150); border-radius: 9px; }}"
+                f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; background: rgba(255, 255, 255, 230); }}"
+            )
+            cmb_css = (
+                f"QComboBox {{ background: rgba(255, 255, 255, 185); color: {t.text_primary}; "
+                f"border: 1px solid rgba(167, 182, 212, 150); border-radius: 9px; padding: 0 8px; font-size: 10px; }}"
+                f"QComboBox::drop-down {{ border: none; width: 14px; }}"
+            )
+        elif mode == "deep_teal_neumorph":
+            self.header_bar.setStyleSheet(
+                f"QWidget#dock_header {{ background: {t.bg_secondary}; "
+                f"border-top-left-radius: 15px; border-top-right-radius: 15px; "
+                f"border-bottom: 1px solid {t.border_idle}; }}"
+            )
+            self.lbl_brand.setStyleSheet(f"color: {t.text_primary}; letter-spacing: 0.9px; font-weight: 700; background: transparent;")
+            self.lbl_telemetry.setStyleSheet(f"color: {t.accent_primary}; font-family: 'Consolas', monospace; background: transparent;")
+            btn_css = (
+                f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_secondary}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 9px; }}"
+                f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; background: {t.bg_button_hover}; }}"
+            )
+            cmb_css = (
+                f"QComboBox {{ background: {t.bg_input}; color: {t.text_primary}; "
+                f"border: 1px solid {t.border_idle}; border-radius: 9px; padding: 0 8px; font-size: 10px; }}"
+                f"QComboBox::drop-down {{ border: none; width: 14px; }}"
+            )
+        elif mode == "studio":
             self.header_bar.setStyleSheet(
                 f"QWidget#dock_header {{ background: {t.bg_secondary}; border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom: 1px solid {t.border_idle}; }}"
             )
             self.lbl_brand.setStyleSheet(f"color: {t.text_primary}; letter-spacing: 0.8px; font-weight: 700;")
             self.lbl_telemetry.setStyleSheet(f"color: {t.text_secondary}; font-family: 'Consolas', monospace;")
             btn_css = (
-                f"QPushButton {{ background: #262930; color: {t.text_secondary}; "
+                f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_secondary}; "
                 f"border: 1px solid {t.border_idle}; border-radius: 6px; }}"
-                f"QPushButton:hover {{ color: {t.text_primary}; border-color: #3B404C; background: #2D313A; }}"
+                f"QPushButton:hover {{ color: {t.text_primary}; border-color: {t.accent_primary}; background: {t.bg_button_hover}; }}"
             )
             cmb_css = (
-                f"QComboBox {{ background: #262930; color: {t.text_primary}; "
+                f"QComboBox {{ background: {t.bg_button_idle}; color: {t.text_primary}; "
                 f"border: 1px solid {t.border_idle}; border-radius: 6px; padding: 0 8px; font-size: 10px; }}"
                 f"QComboBox::drop-down {{ border: none; width: 14px; }}"
             )
@@ -386,20 +422,23 @@ class DockerWindow(QWidget):
 
     def _style_page_buttons(self) -> None:
         t = self.theme
-        is_studio = getattr(t, "style_mode", "hud") == "studio"
+        mode = getattr(t, "style_mode", "hud")
+        is_modern = mode in ("studio", "liquid_glass", "deep_teal_neumorph")
         for idx, btn in enumerate(getattr(self, "_page_buttons", [])):
             active = idx == self.config.active_page_index
-            if is_studio:
+            if is_modern:
                 if active:
                     btn.setStyleSheet(
                         f"QPushButton {{ background: {t.accent_primary}; color: {getattr(t, 'accent_fg', '#18191D')}; "
                         f"border: none; border-radius: 10px; padding: 0 11px; font-weight: 700; font-size: 10px; }}"
                     )
                 else:
+                    idle_bg = "rgba(255, 255, 255, 165)" if mode == "liquid_glass" else t.bg_button_idle
+                    hover_bg = "rgba(255, 255, 255, 225)" if mode == "liquid_glass" else t.bg_button_hover
                     btn.setStyleSheet(
-                        f"QPushButton {{ background: #262930; color: {t.text_secondary}; "
+                        f"QPushButton {{ background: {idle_bg}; color: {t.text_secondary}; "
                         f"border: 1px solid {t.border_idle}; border-radius: 10px; padding: 0 11px; font-weight: 600; font-size: 10px; }}"
-                        f"QPushButton:hover {{ color: {t.text_primary}; border-color: #3B404C; background: #2D313A; }}"
+                        f"QPushButton:hover {{ color: {t.text_primary}; border-color: {t.accent_primary}; background: {hover_bg}; }}"
                     )
             elif active:
                 btn.setStyleSheet(
@@ -1303,14 +1342,16 @@ class DockerWindow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w, h = self.width(), self.height()
-        is_studio = getattr(self.theme, "style_mode", "hud") == "studio"
+        mode = getattr(self.theme, "style_mode", "hud")
+        is_modern = mode in ("studio", "liquid_glass", "deep_teal_neumorph")
         chamfer = 12.0
+        radius = 16.0 if mode in ("liquid_glass", "deep_teal_neumorph") else 12.0
         x0, y0, x1, y1 = 1.0, 1.0, w - 1.0, h - 1.0
-        cache_key = (w, h, is_studio)
+        cache_key = (w, h, mode)
         if self._cached_bg_path is None or self._cached_bg_size != cache_key:
             path = QPainterPath()
-            if is_studio:
-                path.addRoundedRect(QRectF(x0, y0, w - 2.0, h - 2.0), 12.0, 12.0)
+            if is_modern:
+                path.addRoundedRect(QRectF(x0, y0, w - 2.0, h - 2.0), radius, radius)
             else:
                 path.moveTo(x0 + chamfer, y0)
                 path.lineTo(x1 - chamfer, y0)
@@ -1325,18 +1366,57 @@ class DockerWindow(QWidget):
             self._cached_bg_size = cache_key
         path = self._cached_bg_path
 
-        bg = QColor(self.theme.bg_primary)
-        alpha = max(90, min(255, int(round((250 if is_studio else 242) * self.config.opacity))))
-        bg.setAlpha(alpha)
-        p.fillPath(path, bg)
-        p.setPen(QPen(QColor(self.theme.border_hud), 1.0 if is_studio else 1.4))
-        p.drawPath(path)
+        if mode == "liquid_glass":
+            from PySide6.QtGui import QLinearGradient, QRadialGradient
+            bg = QColor(self.theme.bg_primary)
+            bg.setAlpha(max(115, min(245, int(round(218 * self.config.opacity)))))
+            p.fillPath(path, bg)
+            p.save()
+            p.setClipPath(path)
+            # Iridescent frosted glass blooms
+            g1 = QRadialGradient(QPointF(w * 0.85, h * 0.14), max(w, h) * 0.55)
+            g1.setColorAt(0.0, QColor(124, 92, 252, 42))
+            g1.setColorAt(1.0, QColor(124, 92, 252, 0))
+            p.fillPath(path, g1)
+            g2 = QRadialGradient(QPointF(w * 0.18, h * 0.86), max(w, h) * 0.55)
+            g2.setColorAt(0.0, QColor(67, 185, 193, 38))
+            g2.setColorAt(1.0, QColor(67, 185, 193, 0))
+            p.fillPath(path, g2)
+            g3 = QRadialGradient(QPointF(w * 0.82, h * 0.88), max(w, h) * 0.45)
+            g3.setColorAt(0.0, QColor(245, 163, 183, 32))
+            g3.setColorAt(1.0, QColor(245, 163, 183, 0))
+            p.fillPath(path, g3)
+            p.restore()
+            rim = QLinearGradient(QPointF(0, 0), QPointF(w, h))
+            rim.setColorAt(0.0, QColor(255, 255, 255, 225))
+            rim.setColorAt(0.5, QColor(207, 216, 234, 150))
+            rim.setColorAt(1.0, QColor(124, 92, 252, 115))
+            p.setPen(QPen(rim, 1.3))
+            p.drawPath(path)
+        elif mode == "deep_teal_neumorph":
+            from PySide6.QtGui import QLinearGradient
+            bg = QColor(self.theme.bg_primary)
+            bg.setAlpha(max(120, min(255, int(round(252 * self.config.opacity)))))
+            p.fillPath(path, bg)
+            rim = QLinearGradient(QPointF(0, 0), QPointF(0, h))
+            rim.setColorAt(0.0, QColor(255, 255, 255, 58))
+            rim.setColorAt(0.5, QColor(27, 93, 111, 160))
+            rim.setColorAt(1.0, QColor(5, 22, 26, 200))
+            p.setPen(QPen(rim, 1.2))
+            p.drawPath(path)
+        else:
+            bg = QColor(self.theme.bg_primary)
+            alpha = max(90, min(255, int(round((250 if is_modern else 242) * self.config.opacity))))
+            bg.setAlpha(alpha)
+            p.fillPath(path, bg)
+            p.setPen(QPen(QColor(self.theme.border_hud), 1.0 if is_modern else 1.4))
+            p.drawPath(path)
 
-        if not is_studio:
-            # Corner HUD accent ticks
-            p.setPen(QPen(QColor(self.theme.accent_primary), 2.0))
-            p.drawLine(QPointF(x0 + 4, y0 + chamfer + 4), QPointF(x0 + 4, y0 + chamfer + 14))
-            p.drawLine(QPointF(x1 - 4, y1 - chamfer - 4), QPointF(x1 - 4, y1 - chamfer - 14))
+            if not is_modern:
+                # Corner HUD accent ticks
+                p.setPen(QPen(QColor(self.theme.accent_primary), 2.0))
+                p.drawLine(QPointF(x0 + 4, y0 + chamfer + 4), QPointF(x0 + 4, y0 + chamfer + 14))
+                p.drawLine(QPointF(x1 - 4, y1 - chamfer - 4), QPointF(x1 - 4, y1 - chamfer - 14))
         p.end()
 
     def shutdown_services(self) -> None:

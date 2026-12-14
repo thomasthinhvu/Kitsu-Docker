@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Optional
 
-from kitsu_docker.theme_sync import BUILTIN_PRESETS, resolve_tokens
+from kitsu_docker.theme_sync import BUILTIN_PRESETS, VALID_STYLE_MODES, resolve_tokens
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,52 @@ THEMES: Dict[str, SciFiTheme] = {
         warning="#F3C669",
         success="#4ADE80",
         style_mode="studio",
+    ),
+    "liquid_glass": SciFiTheme(
+        key="liquid_glass",
+        name="Liquid Glass (Iridescent)",
+        bg_primary="#EAEFF7",
+        bg_secondary="#F3F6FC",
+        bg_button_idle="#F7F9FD",
+        bg_button_hover="#E3E9F6",
+        bg_button_active="#E2DEFF",
+        border_idle="#CFD8EA",
+        border_hud="#CFD8EA",
+        accent_primary="#7C5CFC",
+        accent_secondary="#43B9C1",
+        text_primary="#181A22",
+        text_secondary="#4A5268",
+        text_muted="#7A839B",
+        danger="#E11D48",
+        warning="#D97706",
+        success="#16A34A",
+        style_mode="liquid_glass",
+        bg_input="#FFFFFF",
+        accent_fg="#FFFFFF",
+        accent_selection="#6D4AFF",
+    ),
+    "deep_teal_neumorph": SciFiTheme(
+        key="deep_teal_neumorph",
+        name="Deep Teal Neumorph",
+        bg_primary="#0B3037",
+        bg_secondary="#0E3B44",
+        bg_button_idle="#134E5E",
+        bg_button_hover="#165667",
+        bg_button_active="#0A2B32",
+        border_idle="#1B5D6F",
+        border_hud="#1B5D6F",
+        accent_primary="#5CE1E6",
+        accent_secondary="#7CE8EB",
+        text_primary="#E6F4F5",
+        text_secondary="#A2CFD4",
+        text_muted="#669BA3",
+        danger="#FB7185",
+        warning="#FBBF24",
+        success="#4ADE80",
+        style_mode="deep_teal_neumorph",
+        bg_input="#072227",
+        accent_fg="#072127",
+        accent_selection="#1B7A91",
     ),
     "cyber_obsidian": SciFiTheme(
         key="cyber_obsidian",
@@ -175,7 +221,7 @@ def resolve_dock_theme(
         tokens = resolve_tokens(preset_key, overrides)
         default_mode = BUILTIN_PRESETS.get(preset_key, {}).get("style_mode", "studio")
         name = BUILTIN_PRESETS.get(preset_key, {}).get("name", preset_key)
-    mode = style_mode if style_mode in ("studio", "hud") else default_mode
+    mode = style_mode if style_mode in VALID_STYLE_MODES else default_mode
     return SciFiTheme(
         key=preset_key,
         name=name,
@@ -185,7 +231,7 @@ def resolve_dock_theme(
         bg_button_hover=tokens["bg_button_hover"],
         bg_button_active=tokens["bg_button_active"],
         border_idle=tokens["border"],
-        border_hud=tokens["border"] if mode == "studio" else tokens["accent_primary"],
+        border_hud=tokens["accent_primary"] if mode == "hud" else tokens["border"],
         accent_primary=tokens["accent_primary"],
         accent_secondary=tokens["accent_secondary"],
         text_primary=tokens["text_primary"],

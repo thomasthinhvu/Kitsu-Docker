@@ -240,14 +240,18 @@ class DeckButton(QWidget):
             p.translate(0.0, 1.5)
 
         tier = self.scale_tier()
-        is_studio = getattr(self.theme, "style_mode", "hud") == "studio"
+        mode = getattr(self.theme, "style_mode", "hud")
+        is_studio = mode == "studio"
+        is_modern = mode in ("studio", "liquid_glass", "deep_teal_neumorph")
         accent = QColor(self.app.accent_color)
-        rect = QRectF(2.0, 2.0, w - 4.0, h - 4.0)
-        cache_key = (w, h, is_studio)
+        inset_pad = 4.0 if mode == "deep_teal_neumorph" else 2.0
+        rect = QRectF(inset_pad, inset_pad, w - inset_pad * 2.0, h - inset_pad * 2.0)
+        cache_key = (w, h, mode)
         if self._cached_key_path is None or self._cached_key_dims != cache_key:
             kp = QPainterPath()
-            if is_studio:
-                radius = min(10.0, min(w, h) * 0.14)
+            if is_modern:
+                max_r = 15.0 if mode in ("liquid_glass", "deep_teal_neumorph") else 10.0
+                radius = min(max_r, min(w, h) * 0.16)
                 kp.addRoundedRect(rect, radius, radius)
             else:
                 chamfer = min(10.0, min(w, h) * 0.14)
@@ -277,7 +281,70 @@ class DeckButton(QWidget):
             pulse = 0.5 + 0.5 * math.sin(self.anim_phase * 2.0 * math.pi)
             bg = bg.lighter(int(100 + 14 * pulse))
 
-        if is_studio:
+        if mode == "liquid_glass":
+            glass_bg = QColor(bg)
+            glass_bg.setAlpha(228 if (self.running or self.hovered) else 195)
+            p.fillPath(key_path, glass_bg)
+            if tier in ("deck", "expanded"):
+                sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
+                sheen.setColorAt(0.0, QColor(255, 255, 255, 135))
+                sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
+                p.fillPath(key_path, sheen)
+            if self.drag_over or self.booting:
+                tint = QColor(self.theme.accent_primary)
+                tint.setAlpha(36)
+                p.fillPath(key_path, tint)
+            if self.drag_over or self.pressed:
+                border_pen = QPen(QColor(self.theme.accent_primary), 1.8)
+            else:
+                rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+                rim.setColorAt(0.0, QColor(255, 255, 255, 235))
+                rim.setColorAt(0.55, QColor(207, 216, 234, 175))
+                rim.setColorAt(1.0, QColor(124, 92, 252, 135 if self.hovered or self.running else 85))
+                border_pen = QPen(rim, 1.3)
+            p.setPen(border_pen)
+            p.drawPath(key_path)
+        elif mode == "deep_teal_neumorph":
+            r_rad = min(15.0, min(w, h) * 0.16)
+            is_inset = self.pressed or self.running
+            if not is_inset:
+                # Extruded raised layer: dark drop shadow + top-left light rim + Deep Teal Silk gradient
+                shadow_path = QPainterPath()
+                shadow_path.addRoundedRect(rect.translated(2.2, 2.8), r_rad, r_rad)
+                p.fillPath(shadow_path, QColor(4, 18, 22, 145))
+                light_path = QPainterPath()
+                light_path.addRoundedRect(rect.translated(-1.2, -1.2), r_rad, r_rad)
+                p.fillPath(light_path, QColor(92, 225, 230, 34 if not self.hovered else 52))
+
+                silk = QLinearGradient(rect.topLeft(), rect.bottomRight())
+                silk.setColorAt(0.0, QColor("#16586A") if self.hovered else QColor("#134E5E"))
+                silk.setColorAt(1.0, QColor("#0D3942") if self.hovered else QColor("#0B3037"))
+                p.fillPath(key_path, silk)
+
+                spec = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+                spec.setColorAt(0.0, QColor(255, 255, 255, 92 if self.hovered else 68))
+                spec.setColorAt(0.5, QColor(255, 255, 255, 18))
+                spec.setColorAt(1.0, QColor(4, 18, 22, 160))
+                p.setPen(QPen(spec, 1.2))
+                p.drawPath(key_path)
+            else:
+                # Inset / Pressed layer (debossed well)
+                well = QLinearGradient(rect.topLeft(), rect.bottomRight())
+                well.setColorAt(0.0, QColor("#072127"))
+                well.setColorAt(1.0, QColor("#0D3841"))
+                p.fillPath(key_path, well)
+                inset_rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
+                inset_rim.setColorAt(0.0, QColor(4, 16, 20, 220))
+                inset_rim.setColorAt(1.0, QColor(92, 225, 230, 90 if self.pressed else 65))
+                p.setPen(QPen(inset_rim, 1.3))
+                p.drawPath(key_path)
+            if self.drag_over:
+                tint = QColor(self.theme.accent_primary)
+                tint.setAlpha(42)
+                p.fillPath(key_path, tint)
+                p.setPen(QPen(QColor(self.theme.accent_primary), 1.6))
+                p.drawPath(key_path)
+        elif is_studio:
             p.fillPath(key_path, bg)
             if self.drag_over:
                 tint = QColor(self.theme.accent_secondary)
@@ -287,6 +354,23 @@ class DeckButton(QWidget):
                 tint = QColor(self.theme.accent_primary)
                 tint.setAlpha(18)
                 p.fillPath(key_path, tint)
+            if self.drag_over:
+                border_color = QColor(self.theme.accent_secondary)
+                border_w = 1.6
+            elif self.pressed:
+                border_color = QColor(self.theme.accent_primary)
+                border_w = 1.5
+            elif self.hovered:
+                border_color = QColor("#3B404C")
+                border_w = 1.2
+            elif self.running:
+                border_color = QColor("#39443C")
+                border_w = 1.2
+            else:
+                border_color = QColor(self.theme.border_idle)
+                border_w = 1.0
+            p.setPen(QPen(border_color, border_w))
+            p.drawPath(key_path)
         else:
             grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
             grad.setColorAt(0.0, bg.lighter(115))
@@ -306,39 +390,21 @@ class DeckButton(QWidget):
                 sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
                 p.fillPath(key_path, sheen)
 
-        # Border
-        if is_studio:
-            if self.drag_over:
-                border_color = QColor(self.theme.accent_secondary)
-                border_w = 1.6
-            elif self.pressed:
-                border_color = QColor(self.theme.accent_primary)
-                border_w = 1.5
-            elif self.hovered:
-                border_color = QColor("#3B404C")
-                border_w = 1.2
+            if self.drag_over or self.pressed:
+                border_color = accent
+                border_w = 2.2
             elif self.running:
-                border_color = QColor("#39443C")
-                border_w = 1.2
+                border_color = accent
+                border_w = 1.6
+            elif self.hovered:
+                border_color = QColor(accent)
+                border_color.setAlpha(200)
+                border_w = 1.4
             else:
                 border_color = QColor(self.theme.border_idle)
                 border_w = 1.0
-        elif self.drag_over or self.pressed:
-            border_color = accent
-            border_w = 2.2
-        elif self.running:
-            border_color = accent
-            border_w = 1.6
-        elif self.hovered:
-            border_color = QColor(accent)
-            border_color.setAlpha(200)
-            border_w = 1.4
-        else:
-            border_color = QColor(self.theme.border_idle)
-            border_w = 1.0
-
-        p.setPen(QPen(border_color, border_w))
-        p.drawPath(key_path)
+            p.setPen(QPen(border_color, border_w))
+            p.drawPath(key_path)
 
         # Live animations
         if self.booting:
@@ -370,7 +436,7 @@ class DeckButton(QWidget):
             p.restore()
 
         # Icon placement by tier (cached HiDPI pixmap for 100x faster repaints)
-        glow_amt = 0.0 if is_studio else (1.0 if self.running else (0.55 if self.hovered else 0.1))
+        glow_amt = 0.0 if is_modern else (1.0 if self.running else (0.55 if self.hovered else 0.1))
         if tier == "micro":
             icon_rect = QRectF(rect.left() + 4, rect.top() + 4, rect.width() - 8, rect.height() - 8)
             self._draw_cached_icon(p, icon_rect, accent, glow_amt)
@@ -382,13 +448,20 @@ class DeckButton(QWidget):
         elif tier == "deck":
             icon_h = rect.height() * 0.55
             icon_rect = QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, icon_h)
-            if is_studio:
+            if is_modern:
                 box_s = min(icon_rect.width(), icon_rect.height()) * 0.92
                 box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
-                c_t = QColor(accent); c_t.setAlpha(22)
-                c_r = QColor(accent); c_r.setAlpha(55)
+                if mode == "liquid_glass":
+                    c_t = QColor(255, 255, 255, 215)
+                    c_r = QColor(accent); c_r.setAlpha(95)
+                elif mode == "deep_teal_neumorph":
+                    c_t = QColor(7, 33, 39, 175)
+                    c_r = QColor(92, 225, 230, 80)
+                else:
+                    c_t = QColor(accent); c_t.setAlpha(22)
+                    c_r = QColor(accent); c_r.setAlpha(55)
                 p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
-                p.drawRoundedRect(box, 11.0, 11.0)
+                p.drawRoundedRect(box, 12.0 if mode != "studio" else 11.0, 12.0 if mode != "studio" else 11.0)
                 self._draw_cached_icon(p, box.adjusted(6, 6, -6, -6), accent, 0.0)
             else:
                 self._draw_cached_icon(p, icon_rect, accent, glow_amt)
@@ -396,13 +469,20 @@ class DeckButton(QWidget):
         else:  # expanded
             icon_h = rect.height() * 0.48
             icon_rect = QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, icon_h)
-            if is_studio:
+            if is_modern:
                 box_s = min(icon_rect.width(), icon_rect.height()) * 0.88
                 box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
-                c_t = QColor(accent); c_t.setAlpha(22)
-                c_r = QColor(accent); c_r.setAlpha(55)
+                if mode == "liquid_glass":
+                    c_t = QColor(255, 255, 255, 215)
+                    c_r = QColor(accent); c_r.setAlpha(95)
+                elif mode == "deep_teal_neumorph":
+                    c_t = QColor(7, 33, 39, 175)
+                    c_r = QColor(92, 225, 230, 80)
+                else:
+                    c_t = QColor(accent); c_t.setAlpha(22)
+                    c_r = QColor(accent); c_r.setAlpha(55)
                 p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
-                p.drawRoundedRect(box, 13.0, 13.0)
+                p.drawRoundedRect(box, 14.0 if mode != "studio" else 13.0, 14.0 if mode != "studio" else 13.0)
                 self._draw_cached_icon(p, box.adjusted(8, 8, -8, -8), accent, 0.0)
             else:
                 self._draw_cached_icon(p, icon_rect, accent, glow_amt)

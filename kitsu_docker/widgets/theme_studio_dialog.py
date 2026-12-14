@@ -36,6 +36,7 @@ from kitsu_docker.theme_sync import (
     BUILTIN_PRESETS,
     DEFAULT_STUDIO_TOKENS,
     TOKEN_GROUPS,
+    VALID_STYLE_MODES,
     auto_contrast_fg,
     build_preview_qss,
     derive_sunken_input,
@@ -134,9 +135,8 @@ class ThemeStudioDialog(QDialog):
         self._on_apply = on_apply
         self._rows: Dict[str, _ColorTokenRow] = {}
         self._preset_key = config.theme or "score_studio"
-        self._style_mode = "hud" if self._preset_key in (
-            "cyber_obsidian", "neural_cyan", "reactor_amber", "ultraviolet_core", "stealth_emerald"
-        ) and not config.theme_style_override else (config.theme_style_override or "studio")
+        default_mode = BUILTIN_PRESETS.get(self._preset_key, {}).get("style_mode", "studio")
+        self._style_mode = config.theme_style_override if config.theme_style_override in VALID_STYLE_MODES else default_mode
 
         # Resolve initial tokens from preset + config overrides
         if self._preset_key in config.custom_themes:
@@ -174,6 +174,8 @@ class ThemeStudioDialog(QDialog):
         top.addWidget(QLabel("Frame Style:"))
         self.cmb_mode = QComboBox()
         self.cmb_mode.addItem("Pro Studio (Rounded)", "studio")
+        self.cmb_mode.addItem("Liquid Glass (Iridescent)", "liquid_glass")
+        self.cmb_mode.addItem("Deep Teal Neumorph", "deep_teal_neumorph")
         self.cmb_mode.addItem("Sci-Fi HUD (Chamfer)", "hud")
         idx_m = self.cmb_mode.findData(self._style_mode)
         if idx_m >= 0:
@@ -440,7 +442,7 @@ class ThemeStudioDialog(QDialog):
             raw = json.loads(Path(fp).read_text(encoding="utf-8"))
             tokens = raw.get("tokens", raw) if isinstance(raw, dict) else {}
             self._tokens = resolve_tokens("score_studio", tokens)
-            if isinstance(raw, dict) and raw.get("style_mode") in ("studio", "hud"):
+            if isinstance(raw, dict) and raw.get("style_mode") in VALID_STYLE_MODES:
                 self._style_mode = raw["style_mode"]
             self._sync_rows_from_tokens()
             self._refresh_preview()

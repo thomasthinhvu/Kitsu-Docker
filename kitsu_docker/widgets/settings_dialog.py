@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 
 from kitsu_docker.app_registry import AppEntry
 from kitsu_docker.config import DeckPage, DockConfig
-from kitsu_docker.themes import THEMES, get_theme
+from kitsu_docker.themes import THEMES, get_theme, resolve_dock_theme
 
 
 class SettingsDialog(QDialog):
@@ -64,7 +64,12 @@ class SettingsDialog(QDialog):
         root.addWidget(buttons)
 
     def _apply_style(self) -> None:
-        t = get_theme(self.config.theme)
+        t = resolve_dock_theme(
+            self.config.theme,
+            self.config.theme_style_override or None,
+            self.config.theme_overrides,
+            self.config.custom_themes,
+        )
         self.setStyleSheet(
             f"""
             QDialog {{ background-color: {t.bg_primary}; color: {t.text_primary}; }}

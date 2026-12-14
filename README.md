@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.31` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.32` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -39,6 +39,8 @@
 
 ## My Modification update
 
+- [26-12-14]
+  - **Version 1.32:** Add 2 new material-rendered UI themes to **KITSU DOCKER**: **Liquid Glass (Iridescent)** (`style_mode="liquid_glass"` — frosted translucent glass shell with lavender/aqua/peach iridescent blooms, glossy specular rim, and `#7C5CFC` pill tabs) and **Deep Teal Neumorph** (`style_mode="deep_teal_neumorph"` — tactile raised/inset 2-light-source Neumorphism using the `#0B3037` ↔ `#134E5E` Deep Teal Silk palette, specular top-edge highlight, and `#5CE1E6` Aqua Silk accents), with full `ThemeStudioDialog`, `SettingsDialog`, and unit test coverage (`21/21 OK`).
 - [26-12-07]
   - **Version 1.31:** Add **Global Theme & Color Studio** (`theme_sync.py`, `theme_studio_dialog.py`, header `🎨` button + right-click menu) with full color-wheel & `#RRGGBB` hex customization for every role (surfaces, sunken inputs, buttons, borders, accents with auto-contrast, typography, status), live mini-preview, custom presets + JSON import/export, and real-time `shared_theme.json` sync across `KITSU DOCKER`, HTML5 Web Deck, and all 8 VIBE_CODE plugins (`QFileSystemWatcher` hot-reload); also upgrade editable inputs (`COPY FROM`, `PASTE TO`, `Filter shots...`) to recessed sunken wells (`#111216`) and fix transparent `QCheckBox`/`QLabel` rendering inside `QGroupBox`.
   - **Version 1.30:** Redesign **KITSU DOCKER** and all **8 VIBE_CODE pipeline tools** in the unified **Score Studio (Pro Dark)** aesthetic (`#18191D` matte charcoal canvas, `#202227` header/panels, `#23262D` cards with `1px` `#2E3138` hairline borders, `#F3C669` Warm Gold active pills/CTAs, `#0A84FF` selection highlight, `#49C5B6` dashed drop-zones, and slim `6px` scrollbars): set `score_studio` as default preset in `themes.py`/`config.py` (with automatic migration from old default and 5 legacy Sci-Fi presets preserved in Settings), added rounded Pro Studio keycaps + squircle icon badges in `DeckButton`, updated `DockerWindow` and HTML5 Web Deck (`companion_server.py`), and restyled `Kitsu-Feedback`, `Kitsu-Data-tools2.0`, `JKrender+`, `NUKE RENDER MANAGER`, `autoMedia`, `autocollect`, `autowrite`, and `KPM 1.0`.

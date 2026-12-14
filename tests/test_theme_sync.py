@@ -66,6 +66,23 @@ class ThemeSyncTests(unittest.TestCase):
         self.assertEqual(captured[0][2]["accent_primary"], "#FF5500")
         dlg.close()
 
+    def test_04_render_liquid_glass_and_deep_teal_neumorph(self) -> None:
+        from kitsu_docker.themes import resolve_dock_theme
+        from kitsu_docker.widgets.docker_window import DockerWindow
+
+        for key in ("liquid_glass", "deep_teal_neumorph"):
+            cfg = DockConfig.default()
+            cfg.theme = key
+            th = resolve_dock_theme(key)
+            self.assertEqual(th.style_mode, key)
+            win = DockerWindow(cfg, start_services=False, persist_config=False)
+            win.resize(720, 480)
+            win.show()
+            self.app.processEvents()
+            pm = win.grab()
+            self.assertFalse(pm.isNull())
+            win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

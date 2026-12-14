@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 SHARED_THEME_FILE = Path.home() / ".kitsu_docker" / "shared_theme.json"
+VALID_STYLE_MODES = ("studio", "hud", "liquid_glass", "deep_teal_neumorph")
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 DEFAULT_STUDIO_TOKENS: Dict[str, str] = {
@@ -185,6 +186,56 @@ BUILTIN_PRESETS: Dict[str, Dict[str, Any]] = {
         "name": "Score Studio (Pro Dark)",
         "style_mode": "studio",
         "tokens": dict(DEFAULT_STUDIO_TOKENS),
+    },
+    "liquid_glass": {
+        "name": "Liquid Glass (Iridescent)",
+        **_make_preset(
+            bg_canvas="#EAEFF7",
+            bg_panel="#F3F6FC",
+            bg_card="#F7F9FD",
+            bg_input="#FFFFFF",
+            bg_input_focus="#FFFFFF",
+            bg_button="#EEF2FA",
+            bg_button_hover="#E3E9F6",
+            bg_button_active="#E2DEFF",
+            border="#CFD8EA",
+            border_strong="#A7B6D4",
+            accent_primary="#7C5CFC",
+            accent_selection="#6D4AFF",
+            accent_secondary="#43B9C1",
+            text_primary="#181A22",
+            text_secondary="#4A5268",
+            text_muted="#7A839B",
+            success="#16A34A",
+            warning="#D97706",
+            danger="#E11D48",
+            style_mode="liquid_glass",
+        ),
+    },
+    "deep_teal_neumorph": {
+        "name": "Deep Teal Neumorph",
+        **_make_preset(
+            bg_canvas="#0B3037",
+            bg_panel="#0E3B44",
+            bg_card="#134E5E",
+            bg_input="#072227",
+            bg_input_focus="#051A1E",
+            bg_button="#114452",
+            bg_button_hover="#165667",
+            bg_button_active="#0A2B32",
+            border="#1B5D6F",
+            border_strong="#2B7C92",
+            accent_primary="#5CE1E6",
+            accent_selection="#1B7A91",
+            accent_secondary="#7CE8EB",
+            text_primary="#E6F4F5",
+            text_secondary="#A2CFD4",
+            text_muted="#669BA3",
+            success="#4ADE80",
+            warning="#FBBF24",
+            danger="#FB7185",
+            style_mode="deep_teal_neumorph",
+        ),
     },
     "midnight_graphite": {
         "name": "Midnight Graphite (Blue)",
@@ -438,7 +489,7 @@ def save_shared_theme(
         {
             "version": 1,
             "preset": preset,
-            "style_mode": "hud" if style_mode == "hud" else "studio",
+            "style_mode": style_mode if style_mode in VALID_STYLE_MODES else "studio",
             "tokens": clean_tokens,
         },
         indent=2,
