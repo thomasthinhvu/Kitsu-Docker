@@ -147,7 +147,7 @@ def get_builtin_apps() -> List[AppEntry]:
         ),
         AppEntry(
             id="jkrender",
-            label="JKRENDER+",
+            label="RENDER+",
             subtitle="Chunked Nuke Renderer",
             accent_color="#FF9500",
             icon_id="jkrender",

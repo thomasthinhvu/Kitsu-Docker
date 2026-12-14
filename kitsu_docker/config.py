@@ -128,6 +128,9 @@ class DockConfig:
         raw_apps = data.get("apps")
         if isinstance(raw_apps, list) and raw_apps:
             apps = [AppEntry.from_dict(item) for item in raw_apps if isinstance(item, dict)]
+            for item in apps:
+                if item.id == "jkrender" and item.label in ("JKRENDER+", "TRender+", "JKrender+"):
+                    item.label = "RENDER+"
         else:
             apps = defaults.apps
 

@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.34` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.35` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -16,7 +16,7 @@
   2. **Tầng 2 — Hyper-Warm Standby Pool (`~80–150 ms`)**: Tiến trình `Python + PySide6` chờ sẵn trong RAM giúp khởi chạy các tool PySide6 qua localhost trong `< 1 ms`.
   3. **Tầng 3 — Direct Spawn không qua shell**: Gọi trực tiếp `pythonw.exe` / `.venv` kèm bootstrap `PythonLibs` vào `sys.path`.
 - **Đủ 8 công cụ VIBE_CODE Pipeline**:
-  - `KPM HUB`, `DATA SYNC`, `FEEDBACK`, `JKRENDER+`, `NUKE FARM`, `EXR MEDIA`, `COLLECT`, `AUTOWRITE`.
+  - `KPM HUB`, `DATA SYNC`, `FEEDBACK`, `RENDER+`, `NUKE FARM`, `EXR MEDIA`, `COLLECT`, `AUTOWRITE`.
 - **5 Nâng cấp Pro v1.01 (#1–#5)**:
   - **#1 Kéo-thả file trực tiếp vào nút**: Thả `.nk` / `.nknc` / `.nkind` / `.exr` / `.mov` hoặc thư mục để mở thẳng trong tool tương ứng.
   - **#2 Phím tắt triệu hồi toàn cục (`Ctrl+Alt+K`)**: Win32 `RegisterHotKey` + CLI `--summon` IPC.
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-14]
+  - **Version 1.35:** Đổi tên `JKRENDER+` / `TRender+` thành **`RENDER+`** đồng bộ từ `KITSU DOCKER` (`app_registry.py`, tự migrate `config.py`) tới toàn bộ dự án `JKrender/` (`TRender.py`, `trender_ui_plus.py`, `TRender_NukeIntegration.py`, `run_app.py`, `README.md`, `README.vi.md`, `INSTALL.txt`, `RENDER+.bat`), toàn bộ bộ manual HTML (`docs/manual/*.html` — giữ nguyên mục credit & link của cố tác giả Jan Kanta), `Kitsu-Data-tools2.0` và `KPM 1.0`; đồng thời đổi icon sang biểu tượng **Khung Render + Play + 3 Chunk Bars** trong cả `icons.py` và `TRender.make_icon()`.
   - **Version 1.34:** Nâng cấp `Liquid Glass` lên **Glossy Crystal 3D** (khối icon pha lê trong suốt 2 lớp vách vát, điểm lóe sáng specular và vệt tán sắc lăng kính) cùng **hiệu ứng bấm thụt công tắc cơ 4 lớp** (`QVariantAnimation` `75ms` lún xuống / `135ms` `OutBack` bật nảy với hốc công tắc tối, co phối cảnh `0.948×`, lún `+2.8px`, bóng lõm bên trong và lóe viền tiếp điểm) cho mọi theme + trạng thái `:pressed` trên header (`22/22` tests OK).
   - **Version 1.33:** Làm lại `Liquid Glass` thành **Liquid Glass (Dark Smoked)** đúng theo ảnh mẫu kính khói tối: vỏ và card kính khói xuyên thấu có sheen phản quang, ánh caustic màu app ở góc dưới-phải, viền specular 3D và khối icon kính bóng 3D (`21/21` tests OK).
   - **Version 1.32:** Bổ sung 2 giao diện vật liệu mới cho **KITSU DOCKER**: **Liquid Glass (Iridescent)** (`style_mode="liquid_glass"` — kính mờ xuyên thấu tán sắc tím/xanh/hồng, viền specular bóng và tab pill `#7C5CFC`) và **Deep Teal Neumorph** (`style_mode="deep_teal_neumorph"` — hiệu ứng Neumorphism nổi/lõm 2 nguồn sáng trên bảng màu `#0B3037` ↔ `#134E5E` Deep Teal Silk, viền sáng mảnh mép trên và accent `#5CE1E6`), tích hợp đầy đủ vào `ThemeStudioDialog`, `SettingsDialog` và unit test (`21/21 OK`).

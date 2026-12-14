@@ -43,7 +43,7 @@ def paint_app_icon(
         _draw_data_sync(painter, cx, cy, r, accent, stroke_w)
     elif icon_id == "kitsu_feedback":
         _draw_feedback(painter, cx, cy, r, accent, stroke_w)
-    elif icon_id == "jkrender":
+    elif icon_id in ("jkrender", "render_plus"):
         _draw_jkrender(painter, cx, cy, r, accent, stroke_w)
     elif icon_id == "nuke_render_mgr":
         _draw_nuke_farm(painter, cx, cy, r, accent, stroke_w)
@@ -126,22 +126,32 @@ def _draw_feedback(p: QPainter, cx: float, cy: float, r: float, accent: QColor, 
 
 
 def _draw_jkrender(p: QPainter, cx: float, cy: float, r: float, accent: QColor, sw: float) -> None:
-    """Chunked Fusion Reactor: segmented ring + lightning bolt core."""
-    ring = QRectF(cx - r * 0.88, cy - r * 0.88, r * 1.76, r * 1.76)
-    for start in (15, 105, 195, 285):
-        p.drawArc(ring, start * 16, 65 * 16)
-    bolt = QPainterPath()
-    bolt.moveTo(cx + r * 0.12, cy - r * 0.48)
-    bolt.lineTo(cx - r * 0.22, cy + r * 0.04)
-    bolt.lineTo(cx + r * 0.05, cy + r * 0.04)
-    bolt.lineTo(cx - r * 0.12, cy + r * 0.48)
-    bolt.lineTo(cx + r * 0.24, cy - r * 0.04)
-    bolt.lineTo(cx - r * 0.04, cy - r * 0.04)
-    bolt.closeSubpath()
+    """RENDER+: Render film-frame with play core and 3 chunked render bars."""
+    frame = QRectF(cx - r * 0.86, cy - r * 0.80, r * 1.72, r * 1.18)
+    p.drawRoundedRect(frame, 3.5, 3.5)
+
+    # Play / Render triangle centered inside frame
+    tri = QPainterPath()
+    tri.moveTo(cx - r * 0.18, cy - r * 0.44)
+    tri.lineTo(cx + r * 0.34, cy - r * 0.21)
+    tri.lineTo(cx - r * 0.18, cy + r * 0.02)
+    tri.closeSubpath()
     fill = QColor(accent)
-    fill.setAlpha(170)
+    fill.setAlpha(185)
     p.setBrush(fill)
-    p.drawPath(bolt)
+    p.drawPath(tri)
+
+    # 3 chunk progress bars below the frame
+    p.setBrush(fill)
+    bar_y = cy + r * 0.56
+    bar_h = max(2.2, r * 0.20)
+    widths = (r * 0.46, r * 0.56, r * 0.46)
+    gap = r * 0.12
+    total_w = sum(widths) + gap * 2
+    bx = cx - total_w * 0.5
+    for bw in widths:
+        p.drawRoundedRect(QRectF(bx, bar_y, bw, bar_h), 1.4, 1.4)
+        bx += bw + gap
 
 
 def _draw_nuke_farm(p: QPainter, cx: float, cy: float, r: float, accent: QColor, sw: float) -> None:

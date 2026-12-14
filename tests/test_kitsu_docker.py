@@ -313,7 +313,7 @@ class TestKitsuDocker(unittest.TestCase):
         self.assertEqual(win._page_buttons[1].text(), "DCC && MACROS")
 
         # Auto-fit font shrinks pixelSize for narrow button widths
-        for label in ("JKRENDER+", "NUKE FARM", "DATA SYNC", "AUTOWRITE"):
+        for label in ("RENDER+", "NUKE FARM", "DATA SYNC", "AUTOWRITE"):
             wide_f = DeckButton._fit_font(label, 140.0, 9.5)
             narrow_f = DeckButton._fit_font(label, 52.0, 9.5)
             self.assertLess(narrow_f.pixelSize(), wide_f.pixelSize())
