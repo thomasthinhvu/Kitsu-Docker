@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-> **Version:** `1.32` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
+> **Version:** `1.33` | **Platform:** Windows, macOS, Linux (`Python 3 + PySide6`) | **License:** [MIT License](LICENSE)
 
 **KITSU DOCKER** is an ultra-fast, crash-isolated, cross-platform **Sci-Fi Futuristic Stream-Deck Launcher Dock** uniting all **8 VIBE_CODE VFX pipeline tools** with a 3-tier hyper-launch engine, responsive 8-direction free resize, procedural vector icons, and 5 Pro Enhancements (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-14]
+  - **Version 1.33:** Rebuild `Liquid Glass` into **Liquid Glass (Dark Smoked)** matching the dark smoked glass reference: translucent smoked glass shell & cards with top sheen, bottom-right app-colored caustic glow, 3D specular rim, and 3D glossy liquid-glass icon cubes (`21/21` tests OK).
   - **Version 1.32:** Add 2 new material-rendered UI themes to **KITSU DOCKER**: **Liquid Glass (Iridescent)** (`style_mode="liquid_glass"` — frosted translucent glass shell with lavender/aqua/peach iridescent blooms, glossy specular rim, and `#7C5CFC` pill tabs) and **Deep Teal Neumorph** (`style_mode="deep_teal_neumorph"` — tactile raised/inset 2-light-source Neumorphism using the `#0B3037` ↔ `#134E5E` Deep Teal Silk palette, specular top-edge highlight, and `#5CE1E6` Aqua Silk accents), with full `ThemeStudioDialog`, `SettingsDialog`, and unit test coverage (`21/21 OK`).
 - [26-12-07]
   - **Version 1.31:** Add **Global Theme & Color Studio** (`theme_sync.py`, `theme_studio_dialog.py`, header `🎨` button + right-click menu) with full color-wheel & `#RRGGBB` hex customization for every role (surfaces, sunken inputs, buttons, borders, accents with auto-contrast, typography, status), live mini-preview, custom presets + JSON import/export, and real-time `shared_theme.json` sync across `KITSU DOCKER`, HTML5 Web Deck, and all 8 VIBE_CODE plugins (`QFileSystemWatcher` hot-reload); also upgrade editable inputs (`COPY FROM`, `PASTE TO`, `Filter shots...`) to recessed sunken wells (`#111216`) and fix transparent `QCheckBox`/`QLabel` rendering inside `QGroupBox`.

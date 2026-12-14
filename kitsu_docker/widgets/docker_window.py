@@ -332,20 +332,22 @@ class DockerWindow(QWidget):
         mode = getattr(t, "style_mode", "hud")
         if mode == "liquid_glass":
             self.header_bar.setStyleSheet(
-                "QWidget#dock_header { background: rgba(255, 255, 255, 135); "
+                "QWidget#dock_header { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, "
+                "stop:0 rgba(36, 40, 52, 210), stop:1 rgba(16, 18, 25, 225)); "
                 "border-top-left-radius: 15px; border-top-right-radius: 15px; "
-                "border-bottom: 1px solid rgba(255, 255, 255, 195); }"
+                "border-bottom: 1px solid rgba(255, 255, 255, 48); }"
             )
-            self.lbl_brand.setStyleSheet(f"color: {t.text_primary}; letter-spacing: 0.6px; font-weight: 700; background: transparent;")
+            self.lbl_brand.setStyleSheet(f"color: {t.text_primary}; letter-spacing: 0.9px; font-weight: 700; background: transparent;")
             self.lbl_telemetry.setStyleSheet(f"color: {t.text_secondary}; font-family: 'Consolas', monospace; background: transparent;")
             btn_css = (
-                f"QPushButton {{ background: rgba(255, 255, 255, 175); color: {t.text_secondary}; "
-                f"border: 1px solid rgba(167, 182, 212, 150); border-radius: 9px; }}"
-                f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; background: rgba(255, 255, 255, 230); }}"
+                f"QPushButton {{ background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 rgba(54,60,76,185), stop:1 rgba(22,25,34,210)); "
+                f"color: {t.text_primary}; border: 1px solid rgba(255, 255, 255, 70); border-radius: 10px; }}"
+                f"QPushButton:hover {{ color: #FFFFFF; border-color: rgba(255, 255, 255, 165); "
+                f"background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 rgba(74,82,102,210), stop:1 rgba(32,36,48,225)); }}"
             )
             cmb_css = (
-                f"QComboBox {{ background: rgba(255, 255, 255, 185); color: {t.text_primary}; "
-                f"border: 1px solid rgba(167, 182, 212, 150); border-radius: 9px; padding: 0 8px; font-size: 10px; }}"
+                f"QComboBox {{ background: rgba(14, 17, 24, 215); color: {t.text_primary}; "
+                f"border: 1px solid rgba(255, 255, 255, 72); border-radius: 10px; padding: 0 10px; font-size: 10px; }}"
                 f"QComboBox::drop-down {{ border: none; width: 14px; }}"
             )
         elif mode == "deep_teal_neumorph":
@@ -428,16 +430,23 @@ class DockerWindow(QWidget):
             active = idx == self.config.active_page_index
             if is_modern:
                 if active:
-                    btn.setStyleSheet(
-                        f"QPushButton {{ background: {t.accent_primary}; color: {getattr(t, 'accent_fg', '#18191D')}; "
-                        f"border: none; border-radius: 10px; padding: 0 11px; font-weight: 700; font-size: 10px; }}"
-                    )
+                    if mode == "liquid_glass":
+                        btn.setStyleSheet(
+                            f"QPushButton {{ background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #977BFF, stop:0.5 {t.accent_primary}, stop:1 #5236C9); "
+                            f"color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 145); border-radius: 10px; padding: 0 12px; font-weight: 700; font-size: 10px; }}"
+                        )
+                    else:
+                        btn.setStyleSheet(
+                            f"QPushButton {{ background: {t.accent_primary}; color: {getattr(t, 'accent_fg', '#18191D')}; "
+                            f"border: none; border-radius: 10px; padding: 0 11px; font-weight: 700; font-size: 10px; }}"
+                        )
                 else:
-                    idle_bg = "rgba(255, 255, 255, 165)" if mode == "liquid_glass" else t.bg_button_idle
-                    hover_bg = "rgba(255, 255, 255, 225)" if mode == "liquid_glass" else t.bg_button_hover
+                    idle_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 rgba(48,54,70,175), stop:1 rgba(20,23,32,205))" if mode == "liquid_glass" else t.bg_button_idle
+                    hover_bg = "qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 rgba(68,75,96,205), stop:1 rgba(30,34,46,225))" if mode == "liquid_glass" else t.bg_button_hover
+                    idle_bd = "rgba(255, 255, 255, 68)" if mode == "liquid_glass" else t.border_idle
                     btn.setStyleSheet(
                         f"QPushButton {{ background: {idle_bg}; color: {t.text_secondary}; "
-                        f"border: 1px solid {t.border_idle}; border-radius: 10px; padding: 0 11px; font-weight: 600; font-size: 10px; }}"
+                        f"border: 1px solid {idle_bd}; border-radius: 10px; padding: 0 11px; font-weight: 600; font-size: 10px; }}"
                         f"QPushButton:hover {{ color: {t.text_primary}; border-color: {t.accent_primary}; background: {hover_bg}; }}"
                     )
             elif active:
@@ -1368,30 +1377,29 @@ class DockerWindow(QWidget):
 
         if mode == "liquid_glass":
             from PySide6.QtGui import QLinearGradient, QRadialGradient
-            bg = QColor(self.theme.bg_primary)
-            bg.setAlpha(max(115, min(245, int(round(218 * self.config.opacity)))))
-            p.fillPath(path, bg)
+            shell_grad = QLinearGradient(QPointF(0, 0), QPointF(0, h))
+            a_top = max(120, min(248, int(round(232 * self.config.opacity))))
+            a_bot = max(130, min(252, int(round(244 * self.config.opacity))))
+            shell_grad.setColorAt(0.0, QColor(20, 23, 32, a_top))
+            shell_grad.setColorAt(1.0, QColor(9, 11, 16, a_bot))
+            p.fillPath(path, shell_grad)
             p.save()
             p.setClipPath(path)
-            # Iridescent frosted glass blooms
-            g1 = QRadialGradient(QPointF(w * 0.85, h * 0.14), max(w, h) * 0.55)
-            g1.setColorAt(0.0, QColor(124, 92, 252, 42))
+            # Subtle ambient glass caustics on dark smoked glass
+            g1 = QRadialGradient(QPointF(w * 0.16, h * 0.12), max(w, h) * 0.45)
+            g1.setColorAt(0.0, QColor(124, 92, 252, 34))
             g1.setColorAt(1.0, QColor(124, 92, 252, 0))
             p.fillPath(path, g1)
-            g2 = QRadialGradient(QPointF(w * 0.18, h * 0.86), max(w, h) * 0.55)
-            g2.setColorAt(0.0, QColor(67, 185, 193, 38))
-            g2.setColorAt(1.0, QColor(67, 185, 193, 0))
+            g2 = QRadialGradient(QPointF(w * 0.86, h * 0.86), max(w, h) * 0.5)
+            g2.setColorAt(0.0, QColor(73, 197, 182, 24))
+            g2.setColorAt(1.0, QColor(73, 197, 182, 0))
             p.fillPath(path, g2)
-            g3 = QRadialGradient(QPointF(w * 0.82, h * 0.88), max(w, h) * 0.45)
-            g3.setColorAt(0.0, QColor(245, 163, 183, 32))
-            g3.setColorAt(1.0, QColor(245, 163, 183, 0))
-            p.fillPath(path, g3)
             p.restore()
             rim = QLinearGradient(QPointF(0, 0), QPointF(w, h))
-            rim.setColorAt(0.0, QColor(255, 255, 255, 225))
-            rim.setColorAt(0.5, QColor(207, 216, 234, 150))
-            rim.setColorAt(1.0, QColor(124, 92, 252, 115))
-            p.setPen(QPen(rim, 1.3))
+            rim.setColorAt(0.0, QColor(255, 255, 255, 165))
+            rim.setColorAt(0.35, QColor(180, 194, 222, 85))
+            rim.setColorAt(1.0, QColor(90, 102, 130, 95))
+            p.setPen(QPen(rim, 1.4))
             p.drawPath(path)
         elif mode == "deep_teal_neumorph":
             from PySide6.QtGui import QLinearGradient

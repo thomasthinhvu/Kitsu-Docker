@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QRadialGradient,
 )
 from PySide6.QtWidgets import QToolTip, QWidget
 
@@ -282,26 +283,47 @@ class DeckButton(QWidget):
             bg = bg.lighter(int(100 + 14 * pulse))
 
         if mode == "liquid_glass":
-            glass_bg = QColor(bg)
-            glass_bg.setAlpha(228 if (self.running or self.hovered) else 195)
-            p.fillPath(key_path, glass_bg)
+            # Dark Smoked Liquid Glass card with bottom-right app caustic & 3D specular rim
+            glass_grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+            if self.running or self.hovered:
+                glass_grad.setColorAt(0.0, QColor(56, 62, 78, 215))
+                glass_grad.setColorAt(0.45, QColor(28, 32, 42, 225))
+                glass_grad.setColorAt(1.0, QColor(14, 17, 24, 240))
+            else:
+                glass_grad.setColorAt(0.0, QColor(44, 49, 62, 195))
+                glass_grad.setColorAt(0.45, QColor(21, 24, 32, 215))
+                glass_grad.setColorAt(1.0, QColor(11, 13, 18, 235))
+            p.fillPath(key_path, glass_grad)
+
+            p.save()
+            p.setClipPath(key_path)
+            # Glossy top-half glass sheen
             if tier in ("deck", "expanded"):
                 sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
-                sheen.setColorAt(0.0, QColor(255, 255, 255, 135))
+                sheen.setColorAt(0.0, QColor(255, 255, 255, 42 if self.hovered else 30))
                 sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
                 p.fillPath(key_path, sheen)
+            # Subtle app-colored caustic glow near bottom-right corner
+            caustic = QRadialGradient(QPointF(rect.right() - rect.width() * 0.22, rect.bottom() - rect.height() * 0.14), max(w, h) * 0.55)
+            c_ca = QColor(accent); c_ca.setAlpha(68 if (self.hovered or self.running) else 44)
+            caustic.setColorAt(0.0, c_ca)
+            caustic.setColorAt(1.0, QColor(0, 0, 0, 0))
+            p.fillPath(key_path, caustic)
+            p.restore()
+
             if self.drag_over or self.booting:
-                tint = QColor(self.theme.accent_primary)
-                tint.setAlpha(36)
+                tint = QColor(accent); tint.setAlpha(42)
                 p.fillPath(key_path, tint)
+
             if self.drag_over or self.pressed:
-                border_pen = QPen(QColor(self.theme.accent_primary), 1.8)
+                border_pen = QPen(accent, 1.9)
             else:
                 rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-                rim.setColorAt(0.0, QColor(255, 255, 255, 235))
-                rim.setColorAt(0.55, QColor(207, 216, 234, 175))
-                rim.setColorAt(1.0, QColor(124, 92, 252, 135 if self.hovered or self.running else 85))
-                border_pen = QPen(rim, 1.3)
+                rim.setColorAt(0.0, QColor(255, 255, 255, 195 if self.hovered else 150))
+                rim.setColorAt(0.45, QColor(180, 192, 218, 85))
+                c_rim = QColor(accent); c_rim.setAlpha(175 if (self.hovered or self.running) else 115)
+                rim.setColorAt(1.0, c_rim)
+                border_pen = QPen(rim, 1.35)
             p.setPen(border_pen)
             p.drawPath(key_path)
         elif mode == "deep_teal_neumorph":
@@ -436,7 +458,7 @@ class DeckButton(QWidget):
             p.restore()
 
         # Icon placement by tier (cached HiDPI pixmap for 100x faster repaints)
-        glow_amt = 0.0 if is_modern else (1.0 if self.running else (0.55 if self.hovered else 0.1))
+        glow_amt = (0.75 if mode == "liquid_glass" else 0.0) if is_modern else (1.0 if self.running else (0.55 if self.hovered else 0.1))
         if tier == "micro":
             icon_rect = QRectF(rect.left() + 4, rect.top() + 4, rect.width() - 8, rect.height() - 8)
             self._draw_cached_icon(p, icon_rect, accent, glow_amt)
@@ -445,70 +467,86 @@ class DeckButton(QWidget):
             icon_rect = QRectF(rect.left() + 6, rect.top() + 5, rect.width() - 12, icon_h)
             self._draw_cached_icon(p, icon_rect, accent, glow_amt)
             self._draw_label(p, QRectF(rect.left() + 3, rect.top() + icon_h + 4, rect.width() - 6, rect.height() - icon_h - 6), 8.5)
-        elif tier == "deck":
-            icon_h = rect.height() * 0.55
-            icon_rect = QRectF(rect.left() + 10, rect.top() + 8, rect.width() - 20, icon_h)
+        elif tier in ("deck", "expanded"):
+            icon_h = rect.height() * (0.55 if tier == "deck" else 0.48)
+            pad_x = 10 if tier == "deck" else 14
+            pad_y = 8 if tier == "deck" else 12
+            icon_rect = QRectF(rect.left() + pad_x, rect.top() + pad_y, rect.width() - pad_x * 2, icon_h)
             if is_modern:
-                box_s = min(icon_rect.width(), icon_rect.height()) * 0.92
+                box_s = min(icon_rect.width(), icon_rect.height()) * (0.92 if tier == "deck" else 0.90)
                 box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
+                box_r = 14.0 if mode in ("liquid_glass", "deep_teal_neumorph") else (11.0 if tier == "deck" else 13.0)
                 if mode == "liquid_glass":
-                    c_t = QColor(255, 255, 255, 215)
-                    c_r = QColor(accent); c_r.setAlpha(95)
+                    # 3D Glossy Liquid-Glass Icon Cube
+                    aura = QRadialGradient(box.center(), box_s * 0.95)
+                    c_au = QColor(accent); c_au.setAlpha(95)
+                    aura.setColorAt(0.0, c_au)
+                    aura.setColorAt(1.0, QColor(0, 0, 0, 0))
+                    p.setBrush(aura); p.setPen(Qt.PenStyle.NoPen)
+                    p.drawEllipse(box.center(), box_s * 0.85, box_s * 0.85)
+
+                    cube_grad = QLinearGradient(box.topLeft(), box.bottomRight())
+                    c_hi = QColor(accent).lighter(135); c_hi.setAlpha(155)
+                    c_lo = QColor(accent).darker(145); c_lo.setAlpha(195)
+                    cube_grad.setColorAt(0.0, c_hi)
+                    cube_grad.setColorAt(1.0, c_lo)
+                    p.setBrush(cube_grad)
+                    rim_g = QLinearGradient(box.topLeft(), box.bottomRight())
+                    rim_g.setColorAt(0.0, QColor(255, 255, 255, 225))
+                    rim_g.setColorAt(0.5, QColor(accent).lighter(160))
+                    rim_g.setColorAt(1.0, QColor(255, 255, 255, 165))
+                    p.setPen(QPen(rim_g, 1.5))
+                    p.drawRoundedRect(box, box_r, box_r)
+
+                    # Top glossy pill highlight inside cube
+                    hi_rect = QRectF(box.left() + 4, box.top() + 3, box.width() - 8, box.height() * 0.38)
+                    hi_grad = QLinearGradient(hi_rect.topLeft(), hi_rect.bottomLeft())
+                    hi_grad.setColorAt(0.0, QColor(255, 255, 255, 130))
+                    hi_grad.setColorAt(1.0, QColor(255, 255, 255, 8))
+                    p.setBrush(hi_grad); p.setPen(Qt.PenStyle.NoPen)
+                    p.drawRoundedRect(hi_rect, box_r * 0.65, box_r * 0.65)
                 elif mode == "deep_teal_neumorph":
                     c_t = QColor(7, 33, 39, 175)
                     c_r = QColor(92, 225, 230, 80)
+                    p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
+                    p.drawRoundedRect(box, box_r, box_r)
                 else:
                     c_t = QColor(accent); c_t.setAlpha(22)
                     c_r = QColor(accent); c_r.setAlpha(55)
-                p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
-                p.drawRoundedRect(box, 12.0 if mode != "studio" else 11.0, 12.0 if mode != "studio" else 11.0)
-                self._draw_cached_icon(p, box.adjusted(6, 6, -6, -6), accent, 0.0)
+                    p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
+                    p.drawRoundedRect(box, box_r, box_r)
+                ins = 7 if tier == "deck" else 9
+                icon_col = QColor(accent).lighter(145) if mode == "liquid_glass" else accent
+                self._draw_cached_icon(p, box.adjusted(ins, ins, -ins, -ins), icon_col, glow_amt)
             else:
                 self._draw_cached_icon(p, icon_rect, accent, glow_amt)
-            self._draw_label(p, QRectF(rect.left() + 4, rect.top() + icon_h + 7, rect.width() - 8, 20), 9.5)
-        else:  # expanded
-            icon_h = rect.height() * 0.48
-            icon_rect = QRectF(rect.left() + 14, rect.top() + 12, rect.width() - 28, icon_h)
-            if is_modern:
-                box_s = min(icon_rect.width(), icon_rect.height()) * 0.88
-                box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
-                if mode == "liquid_glass":
-                    c_t = QColor(255, 255, 255, 215)
-                    c_r = QColor(accent); c_r.setAlpha(95)
-                elif mode == "deep_teal_neumorph":
-                    c_t = QColor(7, 33, 39, 175)
-                    c_r = QColor(92, 225, 230, 80)
-                else:
-                    c_t = QColor(accent); c_t.setAlpha(22)
-                    c_r = QColor(accent); c_r.setAlpha(55)
-                p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
-                p.drawRoundedRect(box, 14.0 if mode != "studio" else 13.0, 14.0 if mode != "studio" else 13.0)
-                self._draw_cached_icon(p, box.adjusted(8, 8, -8, -8), accent, 0.0)
+
+            if tier == "deck":
+                self._draw_label(p, QRectF(rect.left() + 4, rect.top() + icon_h + 7, rect.width() - 8, 20), 9.5)
             else:
-                self._draw_cached_icon(p, icon_rect, accent, glow_amt)
-            lbl_y = rect.top() + icon_h + 12
-            self._draw_label(p, QRectF(rect.left() + 6, lbl_y, rect.width() - 12, 20), 10.5)
-            # Subtitle
-            p.setPen(QColor(self.theme.text_secondary))
-            sub_font, sub_text = self._get_cached_text(self.app.subtitle, rect.width() - 12, 8.0, min_pt=5.5, bold=False)
-            p.setFont(sub_font)
-            p.drawText(
-                QRectF(rect.left() + 6, lbl_y + 19, rect.width() - 12, 16),
-                Qt.AlignmentFlag.AlignCenter,
-                sub_text,
-            )
-            # Live RAM & instance count
-            if self.running:
-                meta = f"{int(round(self.ram_mb))} MB" if self.ram_mb > 0 else "ONLINE"
-                if len(self.pids) > 1:
-                    meta = f"×{len(self.pids)} • {meta}"
-                p.setPen(accent)
-                p.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
+                lbl_y = rect.top() + icon_h + 12
+                self._draw_label(p, QRectF(rect.left() + 6, lbl_y, rect.width() - 12, 20), 10.5)
+                # Subtitle
+                p.setPen(QColor(self.theme.text_secondary))
+                sub_font, sub_text = self._get_cached_text(self.app.subtitle, rect.width() - 12, 8.0, min_pt=5.5, bold=False)
+                p.setFont(sub_font)
                 p.drawText(
-                    QRectF(rect.left() + 6, rect.bottom() - 20, rect.width() - 12, 16),
+                    QRectF(rect.left() + 6, lbl_y + 19, rect.width() - 12, 16),
                     Qt.AlignmentFlag.AlignCenter,
-                    meta,
+                    sub_text,
                 )
+                # Live RAM & instance count
+                if self.running:
+                    meta = f"{int(round(self.ram_mb))} MB" if self.ram_mb > 0 else "ONLINE"
+                    if len(self.pids) > 1:
+                        meta = f"×{len(self.pids)} • {meta}"
+                    p.setPen(accent)
+                    p.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
+                    p.drawText(
+                        QRectF(rect.left() + 6, rect.bottom() - 20, rect.width() - 12, 16),
+                        Qt.AlignmentFlag.AlignCenter,
+                        meta,
+                    )
 
         # Instance count badge (×2, ×3...) on top-left in Deck / Expanded tiers
         if self.running and len(self.pids) > 1 and tier in ("deck", "expanded"):

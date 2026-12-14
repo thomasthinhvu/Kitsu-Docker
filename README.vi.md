@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.32` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.33` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-14]
+  - **Version 1.33:** Làm lại `Liquid Glass` thành **Liquid Glass (Dark Smoked)** đúng theo ảnh mẫu kính khói tối: vỏ và card kính khói xuyên thấu có sheen phản quang, ánh caustic màu app ở góc dưới-phải, viền specular 3D và khối icon kính bóng 3D (`21/21` tests OK).
   - **Version 1.32:** Bổ sung 2 giao diện vật liệu mới cho **KITSU DOCKER**: **Liquid Glass (Iridescent)** (`style_mode="liquid_glass"` — kính mờ xuyên thấu tán sắc tím/xanh/hồng, viền specular bóng và tab pill `#7C5CFC`) và **Deep Teal Neumorph** (`style_mode="deep_teal_neumorph"` — hiệu ứng Neumorphism nổi/lõm 2 nguồn sáng trên bảng màu `#0B3037` ↔ `#134E5E` Deep Teal Silk, viền sáng mảnh mép trên và accent `#5CE1E6`), tích hợp đầy đủ vào `ThemeStudioDialog`, `SettingsDialog` và unit test (`21/21 OK`).
 - [26-12-07]
   - **Version 1.31:** Thêm **Theme & Color Studio** trung tâm (`theme_sync.py`, `theme_studio_dialog.py`, nút `🎨` trên header + menu chuột phải) cho phép tùy chỉnh tự do mọi mã màu bằng bảng màu & `#RRGGBB` (nền, ô nhập chìm, nút bấm, viền, màu nhấn tự cân tương phản, chữ, trạng thái), xem trước trực tiếp, lưu preset + Import/Export JSON, và đồng bộ tức thì qua `~/.kitsu_docker/shared_theme.json` tới `KITSU DOCKER`, HTML5 Web Deck và toàn bộ 8 plugins (`QFileSystemWatcher` hot-reload); đồng thời chuyển các ô nhập liệu (`COPY FROM`, `PASTE TO`, `Filter shots...`) sang màu chìm (`#111216`) và sửa lỗi nền đè `QCheckBox`/`QLabel` trong `QGroupBox`.
