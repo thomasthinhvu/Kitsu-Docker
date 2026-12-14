@@ -6,7 +6,17 @@ import math
 from pathlib import Path
 from typing import List
 
-from PySide6.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QMimeData,
+    QPoint,
+    QPointF,
+    QRectF,
+    Qt,
+    QTimer,
+    QVariantAnimation,
+    Signal,
+)
 from PySide6.QtGui import (
     QColor,
     QDrag,
@@ -55,6 +65,13 @@ class DeckButton(QWidget):
         self._cached_key_dims: tuple[int, int] = (0, 0)
         self._cached_key_path: Optional[QPainterPath] = None
         self._drag_start_pos: Optional[QPoint] = None
+        self._press_depth: float = 0.0
+        self._release_pending: bool = False
+        self._press_anim = QVariantAnimation(self)
+        self._press_anim.setStartValue(0.0)
+        self._press_anim.setEndValue(1.0)
+        self._press_anim.valueChanged.connect(self._on_press_anim_value)
+        self._press_anim.finished.connect(self._on_press_anim_finished)
 
         self._tip_timer = QTimer(self)
         self._tip_timer.setSingleShot(True)
@@ -118,6 +135,38 @@ class DeckButton(QWidget):
             return "deck"
         return "expanded"
 
+    def _on_press_anim_value(self, value) -> None:
+        self._press_depth = max(0.0, min(1.0, float(value)))
+        self.update()
+
+    def _on_press_anim_finished(self) -> None:
+        if self._release_pending and not self.pressed:
+            self._run_spring_back()
+
+    def _start_press_in(self) -> None:
+        self._release_pending = False
+        self._press_anim.stop()
+        self._press_anim.setDuration(75)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._press_anim.setStartValue(self._press_depth)
+        self._press_anim.setEndValue(1.0)
+        self._press_anim.start()
+
+    def _run_spring_back(self) -> None:
+        self._release_pending = False
+        self._press_anim.stop()
+        self._press_anim.setDuration(135)
+        self._press_anim.setEasingCurve(QEasingCurve.Type.OutBack)
+        self._press_anim.setStartValue(self._press_depth)
+        self._press_anim.setEndValue(0.0)
+        self._press_anim.start()
+
+    def _start_press_out(self) -> None:
+        if self._press_anim.state() == QVariantAnimation.State.Running and self._press_depth < 0.72:
+            self._release_pending = True
+        else:
+            self._run_spring_back()
+
     def enterEvent(self, event) -> None:  # type: ignore[override]
         self.hovered = True
         self.update()
@@ -141,7 +190,7 @@ class DeckButton(QWidget):
                 event.accept()
                 return
             self.pressed = True
-            self.update()
+            self._start_press_in()
             event.accept()
             return
         if event.button() == Qt.MouseButton.RightButton:
@@ -167,7 +216,7 @@ class DeckButton(QWidget):
         self._drag_start_pos = None
         if event.button() == Qt.MouseButton.LeftButton and self.pressed:
             self.pressed = False
-            self.update()
+            self._start_press_out()
             if self.rect().contains(event.position().toPoint()):
                 force_new = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
                 self.clicked_app.emit(self.app.id, force_new)
@@ -237,8 +286,6 @@ class DeckButton(QWidget):
 
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        if self.pressed:
-            p.translate(0.0, 1.5)
 
         tier = self.scale_tier()
         mode = getattr(self.theme, "style_mode", "hud")
@@ -270,6 +317,20 @@ class DeckButton(QWidget):
             self._cached_key_dims = cache_key
         key_path = self._cached_key_path
 
+        depth = self._press_depth if self._press_depth > 0.001 else (1.0 if self.pressed else 0.0)
+        if depth > 0.001:
+            # Layer 1: Recessed switch socket behind the depressed keycap
+            p.fillPath(key_path, QColor(4, 6, 10, int(190 * depth)))
+            p.setPen(QPen(QColor(0, 0, 0, int(220 * depth)), 1.6))
+            p.drawPath(key_path)
+
+            # Layer 2: Perspective shrink + physical Y-drop
+            p.save()
+            scale = 1.0 - 0.052 * depth
+            p.translate(w * 0.5, h * 0.5 + 2.8 * depth)
+            p.scale(scale, scale)
+            p.translate(-w * 0.5, -h * 0.5)
+
         # Background fill
         if self.running:
             bg = QColor(self.theme.bg_button_active)
@@ -283,47 +344,58 @@ class DeckButton(QWidget):
             bg = bg.lighter(int(100 + 14 * pulse))
 
         if mode == "liquid_glass":
-            # Dark Smoked Liquid Glass card with bottom-right app caustic & 3D specular rim
+            # Dark Smoked Glossy Crystal card
             glass_grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
             if self.running or self.hovered:
-                glass_grad.setColorAt(0.0, QColor(56, 62, 78, 215))
-                glass_grad.setColorAt(0.45, QColor(28, 32, 42, 225))
-                glass_grad.setColorAt(1.0, QColor(14, 17, 24, 240))
+                glass_grad.setColorAt(0.0, QColor(52, 58, 74, 200))
+                glass_grad.setColorAt(0.42, QColor(24, 28, 38, 222))
+                glass_grad.setColorAt(1.0, QColor(11, 13, 19, 242))
             else:
-                glass_grad.setColorAt(0.0, QColor(44, 49, 62, 195))
-                glass_grad.setColorAt(0.45, QColor(21, 24, 32, 215))
-                glass_grad.setColorAt(1.0, QColor(11, 13, 18, 235))
+                glass_grad.setColorAt(0.0, QColor(38, 43, 56, 185))
+                glass_grad.setColorAt(0.45, QColor(17, 20, 28, 215))
+                glass_grad.setColorAt(1.0, QColor(9, 11, 16, 238))
             p.fillPath(key_path, glass_grad)
 
             p.save()
             p.setClipPath(key_path)
-            # Glossy top-half glass sheen
-            if tier in ("deck", "expanded"):
+            # Glossy top-half reflection (dimmed slightly when depressed)
+            sheen_alpha = int((58 if self.hovered else 42) * (1.0 - 0.55 * depth))
+            if tier in ("deck", "expanded") and sheen_alpha > 2:
                 sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
-                sheen.setColorAt(0.0, QColor(255, 255, 255, 42 if self.hovered else 30))
+                sheen.setColorAt(0.0, QColor(255, 255, 255, sheen_alpha))
                 sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
                 p.fillPath(key_path, sheen)
-            # Subtle app-colored caustic glow near bottom-right corner
-            caustic = QRadialGradient(QPointF(rect.right() - rect.width() * 0.22, rect.bottom() - rect.height() * 0.14), max(w, h) * 0.55)
-            c_ca = QColor(accent); c_ca.setAlpha(68 if (self.hovered or self.running) else 44)
+            # App-colored caustic glow + diagonal prism refraction flare at bottom-right
+            caustic = QRadialGradient(QPointF(rect.right() - rect.width() * 0.2, rect.bottom() - rect.height() * 0.14), max(w, h) * 0.58)
+            c_ca = QColor(accent); c_ca.setAlpha(78 if (self.hovered or self.running) else 52)
             caustic.setColorAt(0.0, c_ca)
             caustic.setColorAt(1.0, QColor(0, 0, 0, 0))
             p.fillPath(key_path, caustic)
+            flare = QLinearGradient(QPointF(rect.center().x(), rect.bottom()), QPointF(rect.right(), rect.center().y()))
+            flare.setColorAt(0.0, QColor(255, 255, 255, 0))
+            flare.setColorAt(0.5, QColor(255, 255, 255, 18))
+            flare.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.fillPath(key_path, flare)
             p.restore()
 
             if self.drag_over or self.booting:
-                tint = QColor(accent); tint.setAlpha(42)
+                tint = QColor(accent); tint.setAlpha(44)
                 p.fillPath(key_path, tint)
+
+            # Inner dark glass bevel + outer specular crystal rim
+            inner_rect = rect.adjusted(1.5, 1.5, -1.5, -1.5)
+            p.setPen(QPen(QColor(0, 0, 0, 120), 1.0))
+            p.drawRoundedRect(inner_rect, 13.5, 13.5)
 
             if self.drag_over or self.pressed:
                 border_pen = QPen(accent, 1.9)
             else:
                 rim = QLinearGradient(rect.topLeft(), rect.bottomRight())
-                rim.setColorAt(0.0, QColor(255, 255, 255, 195 if self.hovered else 150))
-                rim.setColorAt(0.45, QColor(180, 192, 218, 85))
-                c_rim = QColor(accent); c_rim.setAlpha(175 if (self.hovered or self.running) else 115)
+                rim.setColorAt(0.0, QColor(255, 255, 255, 225 if self.hovered else 190))
+                rim.setColorAt(0.42, QColor(185, 198, 226, 95))
+                c_rim = QColor(accent); c_rim.setAlpha(195 if (self.hovered or self.running) else 135)
                 rim.setColorAt(1.0, c_rim)
-                border_pen = QPen(rim, 1.35)
+                border_pen = QPen(rim, 1.5)
             p.setPen(border_pen)
             p.drawPath(key_path)
         elif mode == "deep_teal_neumorph":
@@ -458,7 +530,7 @@ class DeckButton(QWidget):
             p.restore()
 
         # Icon placement by tier (cached HiDPI pixmap for 100x faster repaints)
-        glow_amt = (0.75 if mode == "liquid_glass" else 0.0) if is_modern else (1.0 if self.running else (0.55 if self.hovered else 0.1))
+        glow_amt = (0.88 if mode == "liquid_glass" else 0.0) if is_modern else (1.0 if self.running else (0.55 if self.hovered else 0.1))
         if tier == "micro":
             icon_rect = QRectF(rect.left() + 4, rect.top() + 4, rect.width() - 8, rect.height() - 8)
             self._draw_cached_icon(p, icon_rect, accent, glow_amt)
@@ -477,34 +549,50 @@ class DeckButton(QWidget):
                 box = QRectF(icon_rect.center().x() - box_s / 2, icon_rect.center().y() - box_s / 2, box_s, box_s)
                 box_r = 14.0 if mode in ("liquid_glass", "deep_teal_neumorph") else (11.0 if tier == "deck" else 13.0)
                 if mode == "liquid_glass":
-                    # 3D Glossy Liquid-Glass Icon Cube
-                    aura = QRadialGradient(box.center(), box_s * 0.95)
-                    c_au = QColor(accent); c_au.setAlpha(95)
+                    # Hollow 3D Crystal Cube: outer bloom + dark transparent crystal core + double bevel wall + specular glint
+                    aura = QRadialGradient(box.center(), box_s * 0.98)
+                    c_au = QColor(accent); c_au.setAlpha(110)
                     aura.setColorAt(0.0, c_au)
                     aura.setColorAt(1.0, QColor(0, 0, 0, 0))
                     p.setBrush(aura); p.setPen(Qt.PenStyle.NoPen)
-                    p.drawEllipse(box.center(), box_s * 0.85, box_s * 0.85)
+                    p.drawEllipse(box.center(), box_s * 0.88, box_s * 0.88)
 
+                    # Transparent dark-crystal interior (hollow glass look)
                     cube_grad = QLinearGradient(box.topLeft(), box.bottomRight())
-                    c_hi = QColor(accent).lighter(135); c_hi.setAlpha(155)
-                    c_lo = QColor(accent).darker(145); c_lo.setAlpha(195)
-                    cube_grad.setColorAt(0.0, c_hi)
-                    cube_grad.setColorAt(1.0, c_lo)
+                    c_tl = QColor(accent); c_tl.setAlpha(68)
+                    c_mid = QColor(14, 17, 24, 130)
+                    c_br = QColor(accent); c_br.setAlpha(95)
+                    cube_grad.setColorAt(0.0, c_tl)
+                    cube_grad.setColorAt(0.5, c_mid)
+                    cube_grad.setColorAt(1.0, c_br)
                     p.setBrush(cube_grad)
-                    rim_g = QLinearGradient(box.topLeft(), box.bottomRight())
-                    rim_g.setColorAt(0.0, QColor(255, 255, 255, 225))
-                    rim_g.setColorAt(0.5, QColor(accent).lighter(160))
-                    rim_g.setColorAt(1.0, QColor(255, 255, 255, 165))
-                    p.setPen(QPen(rim_g, 1.5))
+                    outer_rim = QLinearGradient(box.topLeft(), box.bottomRight())
+                    outer_rim.setColorAt(0.0, QColor(255, 255, 255, 245))
+                    outer_rim.setColorAt(0.45, QColor(accent).lighter(155))
+                    outer_rim.setColorAt(1.0, QColor(255, 255, 255, 185))
+                    p.setPen(QPen(outer_rim, 1.6))
                     p.drawRoundedRect(box, box_r, box_r)
 
-                    # Top glossy pill highlight inside cube
-                    hi_rect = QRectF(box.left() + 4, box.top() + 3, box.width() - 8, box.height() * 0.38)
+                    # Thick inner glass bevel wall (3.5px optical refraction depth)
+                    bevel_box = box.adjusted(2.8, 2.8, -2.8, -2.8)
+                    bevel_rim = QLinearGradient(bevel_box.topLeft(), bevel_box.bottomRight())
+                    bevel_rim.setColorAt(0.0, QColor(255, 255, 255, 115))
+                    bevel_rim.setColorAt(0.5, QColor(accent).lighter(140))
+                    bevel_rim.setColorAt(1.0, QColor(accent))
+                    p.setBrush(Qt.BrushStyle.NoBrush)
+                    p.setPen(QPen(bevel_rim, 2.2))
+                    p.drawRoundedRect(bevel_box, max(6.0, box_r - 2.5), max(6.0, box_r - 2.5))
+
+                    # Crystal specular glint at top-left
+                    hi_rect = QRectF(box.left() + 4.5, box.top() + 3.5, box.width() - 9.0, box.height() * 0.34)
                     hi_grad = QLinearGradient(hi_rect.topLeft(), hi_rect.bottomLeft())
-                    hi_grad.setColorAt(0.0, QColor(255, 255, 255, 130))
-                    hi_grad.setColorAt(1.0, QColor(255, 255, 255, 8))
+                    hi_grad.setColorAt(0.0, QColor(255, 255, 255, 165))
+                    hi_grad.setColorAt(1.0, QColor(255, 255, 255, 0))
                     p.setBrush(hi_grad); p.setPen(Qt.PenStyle.NoPen)
-                    p.drawRoundedRect(hi_rect, box_r * 0.65, box_r * 0.65)
+                    p.drawRoundedRect(hi_rect, box_r * 0.55, box_r * 0.55)
+                    # Crisp specular corner glint dot
+                    p.setBrush(QColor(255, 255, 255, 220))
+                    p.drawEllipse(QPointF(box.left() + 8.5, box.top() + 7.5), 2.0, 1.3)
                 elif mode == "deep_teal_neumorph":
                     c_t = QColor(7, 33, 39, 175)
                     c_r = QColor(92, 225, 230, 80)
@@ -516,7 +604,7 @@ class DeckButton(QWidget):
                     p.setBrush(c_t); p.setPen(QPen(c_r, 1.0))
                     p.drawRoundedRect(box, box_r, box_r)
                 ins = 7 if tier == "deck" else 9
-                icon_col = QColor(accent).lighter(145) if mode == "liquid_glass" else accent
+                icon_col = QColor(accent).lighter(155) if mode == "liquid_glass" else accent
                 self._draw_cached_icon(p, box.adjusted(ins, ins, -ins, -ins), icon_col, glow_amt)
             else:
                 self._draw_cached_icon(p, icon_rect, accent, glow_amt)
@@ -569,6 +657,25 @@ class DeckButton(QWidget):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(self.theme.warning))
             p.drawEllipse(led_pos, led_r, led_r)
+
+        if depth > 0.001:
+            # Layer 3 & 4: Concave inner shadow + actuation rim flash on bottom edge
+            p.save()
+            p.setClipPath(key_path)
+            conc = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
+            conc.setColorAt(0.0, QColor(0, 0, 0, int(135 * depth)))
+            conc.setColorAt(1.0, QColor(0, 0, 0, 0))
+            p.fillPath(key_path, conc)
+            p.restore()
+            if depth >= 0.55:
+                flash_c = QColor(accent)
+                flash_c.setAlpha(int(175 * (depth - 0.5) * 2.0))
+                p.setPen(QPen(flash_c, 1.8))
+                p.drawLine(
+                    QPointF(rect.left() + 14, rect.bottom() - 0.5),
+                    QPointF(rect.right() - 14, rect.bottom() - 0.5),
+                )
+            p.restore()
 
         p.end()
 

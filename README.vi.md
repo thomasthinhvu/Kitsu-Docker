@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-> **Phiên bản:** `1.33` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
+> **Phiên bản:** `1.34` | **Nền tảng:** Windows, macOS, Linux (`Python 3 + PySide6`) | **Giấy phép:** [MIT License](LICENSE)
 
 **KITSU DOCKER** là **bảng điều khiển Stream Deck phong cách Sci-Fi** siêu nhanh, cô lập lỗi hoàn toàn và đa nền tảng, hợp nhất toàn bộ **8 công cụ VFX pipeline của VIBE_CODE** cùng kiến trúc khởi chạy 3 tầng, kéo giãn tự do 8 hướng, icon vector sắc nét và trọn bộ 5 nâng cấp Pro (`#1`–`#5`).
 
@@ -40,6 +40,7 @@
 ## My Modification update
 
 - [26-12-14]
+  - **Version 1.34:** Nâng cấp `Liquid Glass` lên **Glossy Crystal 3D** (khối icon pha lê trong suốt 2 lớp vách vát, điểm lóe sáng specular và vệt tán sắc lăng kính) cùng **hiệu ứng bấm thụt công tắc cơ 4 lớp** (`QVariantAnimation` `75ms` lún xuống / `135ms` `OutBack` bật nảy với hốc công tắc tối, co phối cảnh `0.948×`, lún `+2.8px`, bóng lõm bên trong và lóe viền tiếp điểm) cho mọi theme + trạng thái `:pressed` trên header (`22/22` tests OK).
   - **Version 1.33:** Làm lại `Liquid Glass` thành **Liquid Glass (Dark Smoked)** đúng theo ảnh mẫu kính khói tối: vỏ và card kính khói xuyên thấu có sheen phản quang, ánh caustic màu app ở góc dưới-phải, viền specular 3D và khối icon kính bóng 3D (`21/21` tests OK).
   - **Version 1.32:** Bổ sung 2 giao diện vật liệu mới cho **KITSU DOCKER**: **Liquid Glass (Iridescent)** (`style_mode="liquid_glass"` — kính mờ xuyên thấu tán sắc tím/xanh/hồng, viền specular bóng và tab pill `#7C5CFC`) và **Deep Teal Neumorph** (`style_mode="deep_teal_neumorph"` — hiệu ứng Neumorphism nổi/lõm 2 nguồn sáng trên bảng màu `#0B3037` ↔ `#134E5E` Deep Teal Silk, viền sáng mảnh mép trên và accent `#5CE1E6`), tích hợp đầy đủ vào `ThemeStudioDialog`, `SettingsDialog` và unit test (`21/21 OK`).
 - [26-12-07]

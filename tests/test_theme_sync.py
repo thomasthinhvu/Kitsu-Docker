@@ -83,6 +83,44 @@ class ThemeSyncTests(unittest.TestCase):
             self.assertFalse(pm.isNull())
             win.close()
 
+    def test_05_mechanical_switch_press_animation(self) -> None:
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from kitsu_docker.themes import resolve_dock_theme
+        from kitsu_docker.widgets.deck_button import DeckButton
+
+        cfg = DockConfig.default()
+        btn = DeckButton(cfg.get_app("kpm"), resolve_dock_theme("liquid_glass"))
+        btn.resize(160, 160)
+        btn.show()
+        self.assertEqual(btn._press_depth, 0.0)
+        ev_down = QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            QPointF(80, 80),
+            QPointF(80, 80),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        btn.mousePressEvent(ev_down)
+        self.assertTrue(btn.pressed)
+        btn._on_press_anim_value(1.0)
+        self.assertEqual(btn._press_depth, 1.0)
+        self.app.processEvents()
+        pm = btn.grab()
+        self.assertFalse(pm.isNull())
+        ev_up = QMouseEvent(
+            QMouseEvent.Type.MouseButtonRelease,
+            QPointF(80, 80),
+            QPointF(80, 80),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        btn.mouseReleaseEvent(ev_up)
+        self.assertFalse(btn.pressed)
+        btn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

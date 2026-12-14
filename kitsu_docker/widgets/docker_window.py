@@ -341,9 +341,10 @@ class DockerWindow(QWidget):
             self.lbl_telemetry.setStyleSheet(f"color: {t.text_secondary}; font-family: 'Consolas', monospace; background: transparent;")
             btn_css = (
                 f"QPushButton {{ background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 rgba(54,60,76,185), stop:1 rgba(22,25,34,210)); "
-                f"color: {t.text_primary}; border: 1px solid rgba(255, 255, 255, 70); border-radius: 10px; }}"
-                f"QPushButton:hover {{ color: #FFFFFF; border-color: rgba(255, 255, 255, 165); "
+                f"color: {t.text_primary}; border: 1px solid rgba(255, 255, 255, 95); border-radius: 10px; }}"
+                f"QPushButton:hover {{ color: #FFFFFF; border-color: rgba(255, 255, 255, 180); "
                 f"background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 rgba(74,82,102,210), stop:1 rgba(32,36,48,225)); }}"
+                f"QPushButton:pressed {{ padding-top: 2px; background: rgba(10, 12, 18, 235); border-color: {t.accent_primary}; }}"
             )
             cmb_css = (
                 f"QComboBox {{ background: rgba(14, 17, 24, 215); color: {t.text_primary}; "
@@ -362,6 +363,7 @@ class DockerWindow(QWidget):
                 f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_secondary}; "
                 f"border: 1px solid {t.border_idle}; border-radius: 9px; }}"
                 f"QPushButton:hover {{ color: {t.accent_primary}; border-color: {t.accent_primary}; background: {t.bg_button_hover}; }}"
+                f"QPushButton:pressed {{ padding-top: 2px; background: {t.bg_input}; border-color: {t.accent_primary}; }}"
             )
             cmb_css = (
                 f"QComboBox {{ background: {t.bg_input}; color: {t.text_primary}; "
@@ -378,6 +380,7 @@ class DockerWindow(QWidget):
                 f"QPushButton {{ background: {t.bg_button_idle}; color: {t.text_secondary}; "
                 f"border: 1px solid {t.border_idle}; border-radius: 6px; }}"
                 f"QPushButton:hover {{ color: {t.text_primary}; border-color: {t.accent_primary}; background: {t.bg_button_hover}; }}"
+                f"QPushButton:pressed {{ padding-top: 2px; background: {t.bg_input}; border-color: {t.accent_primary}; }}"
             )
             cmb_css = (
                 f"QComboBox {{ background: {t.bg_button_idle}; color: {t.text_primary}; "
@@ -448,6 +451,7 @@ class DockerWindow(QWidget):
                         f"QPushButton {{ background: {idle_bg}; color: {t.text_secondary}; "
                         f"border: 1px solid {idle_bd}; border-radius: 10px; padding: 0 11px; font-weight: 600; font-size: 10px; }}"
                         f"QPushButton:hover {{ color: {t.text_primary}; border-color: {t.accent_primary}; background: {hover_bg}; }}"
+                        f"QPushButton:pressed {{ padding-top: 2px; background: {t.bg_input}; border-color: {t.accent_primary}; }}"
                     )
             elif active:
                 btn.setStyleSheet(
